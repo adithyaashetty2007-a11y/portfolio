@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { X, ArrowUpRight, CheckCircle2, Sparkles, Code2 } from 'lucide-react';
+import { X, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 
 export default function ProjectModal({ project, onClose }) {
   useEffect(() => {
@@ -7,13 +7,8 @@ export default function ProjectModal({ project, onClose }) {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [project, onClose]);
 
   if (!project) return null;
@@ -28,48 +23,35 @@ export default function ProjectModal({ project, onClose }) {
     >
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-topbar">
-          <span className="mono-label accent">
-            {project.index} // {project.eyebrow}
-          </span>
+          <span className="panel-eyebrow">{project.eyebrow}</span>
           <button
             type="button"
-            className="square-btn"
+            className="top-icon-btn"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label="Close details"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         <h3 id="modal-project-title" className="modal-title">
           {project.title}
         </h3>
+        {project.status && <span className="wip-badge">{project.status}</span>}
         <p className="modal-desc">{project.description}</p>
 
-        <div className="mode-pill">
-          {project.buildMode.toLowerCase().includes('ai') ? (
-            <Sparkles size={13} />
-          ) : (
-            <Code2 size={13} />
-          )}
-          <span>{project.buildMode}</span>
-        </div>
+        <ul className="modal-list">
+          {project.highlights.map((item) => (
+            <li key={item}>
+              <CheckCircle2 size={15} style={{ color: '#fde68a', flexShrink: 0, marginTop: 3 }} />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
 
-        <div className="modal-list-wrap">
-          <div className="mono-label muted">Key Highlights</div>
-          <ul className="modal-list">
-            {project.highlights.map((item) => (
-              <li key={item}>
-                <CheckCircle2 size={15} className="accent-icon" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="tag-row">
+        <div className="chip-wrap" style={{ marginTop: '1rem' }}>
           {project.tags.map((t) => (
-            <span key={t} className="tag">
+            <span key={t} className="chip">
               {t}
             </span>
           ))}
@@ -80,18 +62,18 @@ export default function ProjectModal({ project, onClose }) {
             href={project.githubUrl}
             target="_blank"
             rel="noreferrer"
-            className="btn-lime"
+            className="contact-pill primary"
           >
-            VIEW ON GITHUB <ArrowUpRight size={16} />
+            View on GitHub <ArrowUpRight size={15} />
           </a>
           {project.secondaryUrl && (
             <a
               href={project.secondaryUrl}
               target="_blank"
               rel="noreferrer"
-              className="btn-outline"
+              className="contact-pill"
             >
-              DOCS REPO <ArrowUpRight size={16} />
+              Docs Repo <ArrowUpRight size={15} />
             </a>
           )}
         </div>

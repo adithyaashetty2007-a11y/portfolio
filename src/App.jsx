@@ -1,76 +1,109 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
   Award,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Github,
   Linkedin,
   Mail,
-  Menu,
+  Moon,
+  Sun,
   X,
+  Zap,
 } from 'lucide-react';
-import CustomCursor from './components/CustomCursor.jsx';
+import IslandScene from './components/IslandScene.jsx';
 import ProjectModal from './components/ProjectModal.jsx';
 import {
-  ABOUT_TABS,
   CERTIFICATIONS,
   CORE_SKILLS,
   EDUCATION,
   JOURNEY,
-  MARQUEE_ITEMS,
   PROFILE,
   PROJECT_CATEGORIES,
   PROJECT_STACK,
   PROJECTS,
-  STATS,
-  TERMINAL_LINES,
 } from './data/profile.js';
 
+const SECTIONS = [
+  { id: 'home', label: 'Home' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'journey', label: 'Journey' },
+  { id: 'certs', label: 'Certs' },
+  { id: 'contact', label: 'Contact' },
+];
+
 export default function App() {
+  const [section, setSection] = useState('home');
+  const [theme, setTheme] = useState('day');
+  const [lowPower, setLowPower] = useState(false);
+  const [webglFallback, setWebglFallback] = useState(false);
   const [category, setCategory] = useState('ALL');
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedCert, setSelectedCert] = useState(null);
-  const [aboutTab, setAboutTab] = useState('builder');
   const [copied, setCopied] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [visibleLines, setVisibleLines] = useState(1);
+  const [dropReplayKey, setDropReplayKey] = useState(0);
+  const [toast, setToast] = useState('');
 
-  useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > 20);
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(max > 0 ? Math.min(1, y / max) : 0);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2400);
+  }, []);
+
+  const handleAirDropClick = useCallback(() => {
+    setSection('projects');
+    showToast('SUPPLY DROP OPENED → PROJECTS');
+  }, [showToast]);
+
+  const handleCrateClick = useCallback((target, label) => {
+    setSection(target);
+    showToast(`${label} → ${target.toUpperCase()}`);
+  }, [showToast]);
+
+  const curIdx = SECTIONS.findIndex((s) => s.id === section);
+
+  const goPrev = useCallback(() => {
+    setSection((cur) => {
+      const i = SECTIONS.findIndex((s) => s.id === cur);
+      return i > 0 ? SECTIONS[i - 1].id : cur;
+    });
+  }, []);
+
+  const goNext = useCallback(() => {
+    setSection((cur) => {
+      const i = SECTIONS.findIndex((s) => s.id === cur);
+      return i < SECTIONS.length - 1 ? SECTIONS[i + 1].id : cur;
+    });
+  }, []);
+
+  const handleFallback = useCallback(() => {
+    setWebglFallback(true);
   }, []);
 
   useEffect(() => {
-    if (!selectedCert) return;
     const onKey = (e) => {
-      if (e.key === 'Escape') setSelectedCert(null);
+      if (selectedProject || selectedCert) {
+        if (e.key === 'Escape') {
+          setSelectedProject(null);
+          setSelectedCert(null);
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedCert]);
-
-  useEffect(() => {
-    if (visibleLines >= TERMINAL_LINES.length) return;
-    const id = setTimeout(() => setVisibleLines((n) => n + 1), 650);
-    return () => clearTimeout(id);
-  }, [visibleLines]);
+  }, [goNext, goPrev, selectedProject, selectedCert]);
 
   const filteredProjects =
     category === 'ALL'
       ? PROJECTS
       : PROJECTS.filter((p) => p.category === category);
-
-  const activeAbout = ABOUT_TABS.find((t) => t.id === aboutTab) || ABOUT_TABS[0];
 
   const handleCopyEmail = async () => {
     try {
@@ -83,170 +116,159 @@ export default function App() {
   };
 
   return (
-    <>
-      <CustomCursor />
-      <div
-        className="progress-bar"
-        style={{ transform: `scaleX(${progress})` }}
-        aria-hidden="true"
-      />
+    <div className={`app-shell ${theme === 'sunset' ? 'sunset' : ''}`}>
+      {!webglFallback && (
+        <IslandScene
+          section={section}
+          theme={theme}
+          lowPower={lowPower}
+          onFallback={handleFallback}
+          onAirDropClick={handleAirDropClick}
+          onCrateClick={handleCrateClick}
+          dropReplayKey={dropReplayKey}
+        />
+      )}
+      <div className="read-scrim" aria-hidden="true" />
 
-      <header className={`nav ${scrolled ? 'scrolled' : ''}`}>
-        <div className="container nav-inner">
-          <a href="#hero" className="brand" onClick={() => setMenuOpen(false)}>
-            <img src={PROFILE.avatar} alt="Adithya A Shetty" className="brand-img" />
-            <span>
-              ADITHYA<span className="dot">.</span>
-            </span>
-          </a>
+      {/* Subtle status chip */}
+      <button
+        type="button"
+        className="perf-hint"
+        onClick={() => setLowPower((v) => !v)}
+        title="Toggle ultra-light mode for maximum battery & FPS on older laptops"
+      >
+        <span className="perf-dot" style={{ background: lowPower ? '#fbbf24' : '#4ade80' }} />
+        <Zap size={12} />
+        {lowPower ? 'ECO FPS · SAFE ZONE' : 'ERANGEL 3D · SMOOTH FPS'}
+      </button>
 
-          <nav className={`nav-links ${menuOpen ? 'open' : ''}`} aria-label="Main navigation">
-            <a href="#projects" onClick={() => setMenuOpen(false)}>Projects</a>
-            <a href="#skills" onClick={() => setMenuOpen(false)}>Skills</a>
-            <a href="#journey" onClick={() => setMenuOpen(false)}>Journey</a>
-            <a href="#oos" onClick={() => setMenuOpen(false)}>Out of Syllabus</a>
-            <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
-            <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
-          </nav>
+      {/* Top-right pill actions */}
+      <div className="top-controls" aria-label="Quick links">
+        <button
+          type="button"
+          className="top-icon-btn"
+          title="Replay Air Drop Parachute"
+          aria-label="Replay air drop parachute"
+          onClick={() => {
+            setDropReplayKey((k) => k + 1);
+            showToast('INCOMING SUPPLY DROP!');
+          }}
+        >
+          <Zap size={15} />
+        </button>
+        <button
+          type="button"
+          className="top-icon-btn"
+          aria-label={`Switch to ${theme === 'day' ? 'sunset' : 'daylight'} lighting`}
+          onClick={() => setTheme((t) => (t === 'day' ? 'sunset' : 'day'))}
+          title={theme === 'day' ? 'Golden Sunset' : 'Coastal Daylight'}
+        >
+          {theme === 'day' ? <Moon size={15} /> : <Sun size={15} />}
+        </button>
+        <a
+          href={PROFILE.github}
+          target="_blank"
+          rel="noreferrer"
+          className="top-icon-btn"
+          aria-label="GitHub"
+        >
+          <Github size={15} />
+        </a>
+        <a
+          href={`mailto:${PROFILE.email}`}
+          className="top-icon-btn"
+          aria-label="Email"
+        >
+          <Mail size={15} />
+        </a>
+        <a
+          href={PROFILE.linkedin}
+          target="_blank"
+          rel="noreferrer"
+          className="top-pill-cta"
+        >
+          <Linkedin size={14} /> LinkedIn
+        </a>
+      </div>
 
-          <div className="nav-right">
-            <a
-              href={PROFILE.linkedin}
-              target="_blank"
-              rel="noreferrer"
-              className="square-btn"
-              aria-label="LinkedIn"
-            >
-              <Linkedin size={16} />
-            </a>
-            <a
-              href={PROFILE.github}
-              target="_blank"
-              rel="noreferrer"
-              className="square-btn"
-              aria-label="GitHub"
-            >
-              <Github size={16} />
-            </a>
+      {/* Stage overlay content synced to current island */}
+      <main className="stage-overlay">
+        {section === 'home' && (
+          <section className="home-hero">
+            <p className="hero-eyebrow">
+              SAFE ZONE &middot; SJEC MANGALURU &middot; CSE &rsquo;29 &middot; GDG TECH TEAM
+            </p>
+            <h1 className="hero-serif">
+              Adithya
+              <em>A Shetty</em>
+            </h1>
+            <div className="hero-rule" />
+            <p className="hero-copy">
+              I&rsquo;m an intermediate student at SJEC Mangaluru learning to build real
+              projects and use AI properly — not claiming to be an expert yet.
+            </p>
             <button
               type="button"
-              className="square-btn menu-btn"
-              aria-label="Toggle menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((o) => !o)}
+              className="hero-btn-cream"
+              onClick={() => setSection('projects')}
             >
-              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+              See my work <ArrowRight size={16} />
             </button>
-          </div>
-        </div>
-      </header>
+            <p className="hero-footnote">
+              IDEASPARK 2026 Winner / C &middot; C++ &middot; Java &middot; Python &middot; HTML &middot; CSS
+            </p>
+          </section>
+        )}
 
-      <main>
-        {/* Hero */}
-        <section id="hero" className="hero">
-          <div className="container hero-grid">
-            <div>
-              <div className="live-eyebrow">
-                <span className="blink-dot" aria-hidden="true" />
-                <span className="mono-label accent">{PROFILE.eyebrow}</span>
-              </div>
+        {section === 'skills' && (
+          <section className="island-panel">
+            <span className="panel-eyebrow">Skills &middot; Honest Stack</span>
+            <h2 className="panel-title">Core vs. AI-Assisted</h2>
+            <p className="panel-sub">
+              Clear split between what I write directly and the tools used while shipping
+              hackathon and learning builds with AI.
+            </p>
 
-              <h1 className="hero-title">
-                {PROFILE.firstName}
-                <br />
-                <span className="stroke">{PROFILE.lastName}</span>
-                <span className="lime-dot">.</span>
-              </h1>
-
-              <p className="hero-role">{PROFILE.role}</p>
-              <p className="hero-copy">{PROFILE.heroSummary}</p>
-
-              <div className="hero-actions">
-                <a href="#projects" className="btn-lime">
-                  View Projects <ArrowUpRight size={16} />
-                </a>
-                <a href="#contact" className="btn-outline">
-                  Let&rsquo;s Talk
-                </a>
-              </div>
-            </div>
-
-            <aside className="terminal-card" aria-label="Live profile terminal">
-              <div className="terminal-bar">
-                <div className="terminal-dots" aria-hidden="true">
-                  <span className="active" />
-                  <span />
-                  <span />
-                </div>
-                <span className="mono-label muted">adithya@sjec ~ %</span>
-              </div>
-
-              <div className="terminal-body">
-                {TERMINAL_LINES.slice(0, visibleLines).map((line, i) => (
-                  <div key={line.cmd}>
-                    <div className="t-row-cmd">
-                      <span className="t-prompt">$</span>
-                      {line.cmd}
-                      {i === visibleLines - 1 && visibleLines === TERMINAL_LINES.length && (
-                        <span className="caret" aria-hidden="true" />
-                      )}
-                    </div>
-                    <div className={`t-row-out ${i === 1 || i === 2 ? 'lime' : ''}`}>
-                      {line.out}
-                    </div>
-                  </div>
+            <div className="skill-group">
+              <div className="skill-group-head">Core Foundations (Write Directly)</div>
+              <div className="chip-wrap">
+                {CORE_SKILLS.map((s) => (
+                  <span className="chip core" key={s.name}>
+                    {s.name}
+                  </span>
                 ))}
               </div>
-
-              <div className="terminal-foot">
-                <img
-                  src={PROFILE.avatar}
-                  alt="Adithya coding cat avatar"
-                  className="terminal-avatar"
-                />
-                <div>
-                  <strong>{PROFILE.fullName}</strong>
-                  <span>{PROFILE.location}</span>
-                </div>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        {/* Infinite marquee ribbon */}
-        <div className="marquee-wrap" aria-hidden="true">
-          <div className="marquee-track">
-            {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
-              <span className="marquee-item" key={`${item}-${idx}`}>
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Projects */}
-        <section id="projects" className="section">
-          <div className="container">
-            <div className="section-head">
-              <span className="mono-label accent">01 // Selected Work</span>
-              <h2 className="section-title">
-                Projects<span className="lime-dot">.</span>
-              </h2>
-              <p className="section-desc">
-                I&rsquo;m an intermediate student learning how to use AI properly — not an expert
-                claiming everything was hand-written. Every card clearly labels what&rsquo;s still
-                in progress and how it was built.
-              </p>
             </div>
 
-            <div className="filters" role="tablist" aria-label="Filter projects">
+            <div className="skill-group">
+              <div className="skill-group-head">Project Stack (AI-Assisted Workflows)</div>
+              <div className="chip-wrap">
+                {PROJECT_STACK.map((s) => (
+                  <span className="chip" key={s.name}>
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {section === 'projects' && (
+          <section className="island-panel wide">
+            <span className="panel-eyebrow">Projects &middot; Selected Work</span>
+            <h2 className="panel-title">Projects &amp; Experiments</h2>
+            <p className="panel-sub">
+              Intermediate builds using AI responsibly — ProofAnchor is actively in progress.
+            </p>
+
+            <div className="filter-pills" role="tablist" aria-label="Filter projects">
               {PROJECT_CATEGORIES.map((item) => (
                 <button
                   key={item}
                   type="button"
                   role="tab"
                   aria-selected={category === item}
-                  className={`filter-btn ${category === item ? 'active' : ''}`}
+                  className={`filter-pill ${category === item ? 'active' : ''}`}
                   onClick={() => setCategory(item)}
                 >
                   {item}
@@ -254,319 +276,237 @@ export default function App() {
               ))}
             </div>
 
-            <div className="projects-grid">
-              {filteredProjects.map((project) => (
-                <article
-                  key={project.id}
-                  className={`project-card ${project.featured && category === 'ALL' ? 'featured' : ''}`}
-                >
-                  <div className="project-top">
-                    <span className="project-index">
-                      {project.index} // {project.eyebrow}
-                    </span>
-                    {project.status ? (
-                      <span className="wip-tag">{project.status}</span>
-                    ) : (
-                      project.featured && (
-                        <span className="spotlight-tag">SPOTLIGHT</span>
-                      )
-                    )}
+            <div className="mini-project-list">
+              {filteredProjects.map((p) => (
+                <article className="mini-project-card" key={p.id}>
+                  <div className="mini-project-top">
+                    <h3 className="mini-project-title">{p.title}</h3>
+                    {p.status && <span className="wip-badge">{p.status}</span>}
                   </div>
-
-                  <h3 className="project-title">{project.title}</h3>
-                  <p className="project-tagline">{project.tagline}</p>
-
-                  <div className="tag-row">
-                    {project.tags.map((t) => (
-                      <span key={t} className="tag">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="project-foot">
-                    <span className="project-mode">{project.buildMode}</span>
-                    <div className="project-links">
+                  <p className="mini-project-desc">{p.tagline}</p>
+                  <div className="mini-project-foot">
+                    <span className="mini-mode">{p.buildMode}</span>
+                    <div className="mini-links">
                       <button
                         type="button"
-                        className="link-lime"
-                        onClick={() => setSelectedProject(project)}
+                        className="mini-link"
+                        onClick={() => setSelectedProject(p)}
                       >
                         Details
                       </button>
                       <a
-                        href={project.githubUrl}
+                        href={p.githubUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="link-lime"
+                        className="mini-link"
                       >
-                        GitHub <ArrowUpRight size={14} />
+                        GitHub <ArrowUpRight size={12} />
                       </a>
                     </div>
                   </div>
                 </article>
               ))}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* Stats Strip */}
-        <section id="stats" className="section" style={{ paddingTop: 0 }}>
-          <div className="container">
-            <div className="stats-grid">
-              {STATS.map((s) => (
-                <div className="stat-cell" key={s.label}>
-                  <div className="stat-num">{s.num}</div>
-                  <div className="stat-label">{s.label}</div>
-                  <div className="stat-sub">{s.sub}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Honest Two-Track Skills */}
-        <section id="skills" className="section">
-          <div className="container">
-            <div className="section-head">
-              <span className="mono-label accent">02 // Skill Matrix</span>
-              <h2 className="section-title">
-                The Stack<span className="lime-dot">.</span>
-              </h2>
-              <p className="section-desc">
-                Honest separation between the languages I write directly and the frameworks/ML
-                tools used with AI-assisted workflows while building projects.
-              </p>
-            </div>
-
-            <div className="skills-grid">
-              <div className="skills-box core">
-                <span className="mono-label accent">CORE // HAND-WRITTEN</span>
-                <h3>Foundations I Know Directly</h3>
-                <p>Daily languages, web basics, OOP/DSA concepts, and version control.</p>
-                <div className="core-chips">
-                  {CORE_SKILLS.map((s) => (
-                    <div className="core-chip" key={s.name}>
-                      {s.name}
-                      <span>{s.kind}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="skills-box">
-                <span className="mono-label muted">PROJECT STACK // AI-ASSISTED</span>
-                <h3>Used While Shipping Builds</h3>
-                <p>Frameworks and computer vision tools integrated transparently via AI workflows.</p>
-                <div className="stack-rows">
-                  {PROJECT_STACK.map((item) => (
-                    <div className="stack-row" key={item.name}>
-                      <strong>{item.name}</strong>
-                      <span>{item.note}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Journey */}
-        <section id="journey" className="section">
-          <div className="container">
-            <div className="section-head">
-              <span className="mono-label accent">03 // Leadership &amp; Wins</span>
-              <h2 className="section-title">
-                Journey<span className="lime-dot">.</span>
-              </h2>
-            </div>
-
-            <div className="timeline">
-              {JOURNEY.map((item) => (
+        {section === 'journey' && (
+          <section className="island-panel wide">
+            <span className="panel-eyebrow">Journey &middot; Roles &amp; Wins</span>
+            <h2 className="panel-title">Journey &amp; Highlights</h2>
+            <div className="journey-list">
+              {JOURNEY.map((j) => (
                 <article
-                  key={item.title}
-                  className={`timeline-item ${item.featured ? 'featured' : ''}`}
+                  key={j.title}
+                  className={`journey-card ${j.featured ? 'gold' : ''}`}
                 >
-                  <div className="timeline-top">
-                    <span className="timeline-tag">{item.tag}</span>
-                    <span className="mono-label muted">{item.date}</span>
+                  <div className="journey-meta">
+                    <span>{j.tag}</span>
+                    <span>{j.date}</span>
                   </div>
-                  <h3>{item.title}</h3>
-                  <div className="timeline-org">{item.org}</div>
-                  <p className="timeline-detail">{item.detail}</p>
+                  <h3>{j.title}</h3>
+                  <div className="journey-org">{j.org}</div>
+                  <p className="journey-detail">{j.detail}</p>
                 </article>
               ))}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* Out of Syllabus Bento */}
-        <section id="oos" className="section">
-          <div className="container">
-            <div className="section-head">
-              <span className="mono-label accent">04 // Out of Syllabus</span>
-              <h2 className="section-title">
-                Credentials &amp; Campus<span className="lime-dot">.</span>
-              </h2>
-            </div>
+        {section === 'certs' && (
+          <section className="island-panel wide">
+            <span className="panel-eyebrow">Academics &amp; Certs</span>
+            <h2 className="panel-title">Education &amp; Certs</h2>
+            <p className="panel-sub">
+              GDG on Campus SJEC Tech Team &middot; Nucleus SJEC Member &middot; 1,019 LinkedIn Followers
+            </p>
 
-            <div className="bento">
-              <div className="bento-card wide">
-                <span className="mono-label accent">CERTIFICATIONS</span>
-                <h3>Verified Courses &amp; Workshops</h3>
-                <div className="cert-list">
-                  {CERTIFICATIONS.map((c) => (
-                    <div className="cert-mini" key={c.title}>
-                      <Award size={16} className="accent-icon" />
-                      <div>
-                        <strong>{c.title}</strong>
-                        <span>{c.issuer}</span>
-                        {c.image && (
-                          <button
-                            type="button"
-                            className="link-lime cert-view-btn"
-                            onClick={() => setSelectedCert(c)}
-                          >
-                            View Certificate <ArrowUpRight size={12} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bento-card">
-                <span className="mono-label accent">COMMUNITIES</span>
-                <h3>Active Roles</h3>
-                <div className="club-item">
-                  <strong>GDG on Campus SJEC</strong>
-                  <span>Technical Team Member · 2026</span>
-                </div>
-                <div className="club-item">
-                  <strong>Nucleus SJEC</strong>
-                  <span>Active Member · ORBIT ’26</span>
-                </div>
-                <div className="club-item">
-                  <strong>LinkedIn Community</strong>
-                  <span>1,019 Followers</span>
-                </div>
-                <div className="club-item">
-                  <strong>Languages Spoken</strong>
-                  <span>{PROFILE.languages.join(' · ')}</span>
-                </div>
-              </div>
-
-              <div className="bento-card wide" style={{ gridColumn: '1 / -1' }}>
-                <span className="mono-label accent">EDUCATION</span>
-                <h3>Academic Background</h3>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                    gap: '1.2rem',
-                  }}
-                >
-                  {EDUCATION.map((edu) => (
-                    <div className="edu-row" style={{ borderTop: 0, paddingTop: 0 }} key={edu.degree}>
-                      <strong>{edu.degree}</strong>
-                      <div className="school">{edu.school}</div>
-                      <div className="meta">
-                        {edu.period.replace(' (check date)', '')} · {edu.score}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* About Tabs */}
-        <section id="about" className="section">
-          <div className="container">
-            <div className="section-head">
-              <span className="mono-label accent">05 // Who I Am</span>
-              <h2 className="section-title">
-                About<span className="lime-dot">.</span>
-              </h2>
-            </div>
-
-            <div className="about-box">
-              <div className="about-tabs" role="tablist" aria-label="About tabs">
-                {ABOUT_TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={aboutTab === t.id}
-                    className={`about-tab ${aboutTab === t.id ? 'active' : ''}`}
-                    onClick={() => setAboutTab(t.id)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="about-content">
-                <h3>{activeAbout.heading}</h3>
-                {activeAbout.body.map((p) => (
-                  <p key={p}>{p}</p>
+            <div className="skill-group">
+              <div className="skill-group-head">Education</div>
+              <div className="edu-grid">
+                {EDUCATION.map((e) => (
+                  <div className="edu-card" key={e.degree}>
+                    <strong>{e.degree}</strong>
+                    <span>{e.school}</span>
+                    <small>
+                      {e.period} &middot; {e.score}
+                    </small>
+                  </div>
                 ))}
               </div>
             </div>
-          </div>
-        </section>
 
-        {/* Contact */}
-        <section id="contact" className="section">
-          <div className="container">
-            <div className="contact-box">
-              <span className="mono-label accent">06 // Get In Touch</span>
-              <h2 className="contact-title">
-                LET&rsquo;S BUILD SOMETHING REAL<span className="lime-dot">.</span>
-              </h2>
-              <p className="contact-sub">
-                Open to internships, GDG &amp; hackathon collaborations, and practical engineering
-                projects around software development and computer vision.
-              </p>
-
-              <div className="contact-actions">
-                <a href={`mailto:${PROFILE.email}`} className="btn-lime">
-                  <Mail size={16} /> Email Me
-                </a>
-                <button type="button" className="btn-outline" onClick={handleCopyEmail}>
-                  {copied ? <Check size={16} /> : <Copy size={16} />}
-                  {copied ? 'COPIED EMAIL' : PROFILE.email}
-                </button>
-                <a
-                  href={PROFILE.linkedin}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-outline"
-                >
-                  <Linkedin size={16} /> LinkedIn <ArrowUpRight size={14} />
-                </a>
-                <a
-                  href={PROFILE.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-outline"
-                >
-                  <Github size={16} /> GitHub <ArrowUpRight size={14} />
-                </a>
+            <div className="skill-group">
+              <div className="skill-group-head">Certifications &amp; Workshops</div>
+              <div className="cert-grid">
+                {CERTIFICATIONS.map((c) => (
+                  <div className="cert-item" key={c.title}>
+                    <Award size={14} style={{ color: '#fde68a', marginBottom: 4 }} />
+                    <strong>{c.title}</strong>
+                    <span>{c.issuer}</span>
+                    {c.image && (
+                      <button
+                        type="button"
+                        className="mini-link"
+                        style={{ marginTop: 6 }}
+                        onClick={() => setSelectedCert(c)}
+                      >
+                        View Certificate <ArrowUpRight size={11} />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
+
+        {section === 'contact' && (
+          <section className="island-panel">
+            <span className="panel-eyebrow">Contact &middot; Say Hello</span>
+            <h2 className="panel-title">Let&rsquo;s build &amp; learn together</h2>
+            <p className="panel-sub">
+              Open to internships, hackathon teams, GDG collaborations, and learning
+              from experienced builders. Spoken languages: {PROFILE.languages.join(' · ')}.
+            </p>
+
+            <div className="contact-btns">
+              <a href={`mailto:${PROFILE.email}`} className="contact-pill primary">
+                <Mail size={15} /> Email Me
+              </a>
+              <button
+                type="button"
+                className="contact-pill"
+                onClick={handleCopyEmail}
+              >
+                {copied ? <Check size={15} /> : <Copy size={15} />}
+                {copied ? 'Copied!' : PROFILE.email}
+              </button>
+              <a
+                href={PROFILE.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className="contact-pill"
+              >
+                <Linkedin size={15} /> LinkedIn
+              </a>
+              <a
+                href={PROFILE.github}
+                target="_blank"
+                rel="noreferrer"
+                className="contact-pill"
+              >
+                <Github size={15} /> GitHub
+              </a>
+            </div>
+          </section>
+        )}
       </main>
 
-      <footer className="footer">
-        <div className="container footer-inner">
-          <span>© 2026 {PROFILE.fullName}</span>
-          <span>GDG ON CAMPUS SJEC · MANGALURU</span>
+      <div className="home-hud-strip" aria-label="Status overview">
+        <div className="hud-chip">
+          <small>ROLE</small>
+          <strong>GDG SJEC</strong>
         </div>
-      </footer>
+        <div className="hud-chip amber">
+          <small>WIN</small>
+          <strong>IDEASPARK ’26</strong>
+        </div>
+        <div className="hud-chip">
+          <small>NETWORK</small>
+          <strong>1,019</strong>
+        </div>
+      </div>
+
+      {/* Tactical Erangel Mini-Map Radar (pure CSS/SVG — zero GPU cost!) */}
+      <div className="minimap-hud" aria-label="Erangel mini-map radar">
+        <svg viewBox="0 0 110 110" className="minimap-svg">
+          <defs>
+            <radialGradient id="zoneFade" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#1b434f" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#0f252e" stopOpacity="0.95" />
+            </radialGradient>
+          </defs>
+          <rect width="110" height="110" fill="url(#zoneFade)" rx="10" />
+          <line x1="55" y1="0" x2="55" y2="110" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+          <line x1="0" y1="55" x2="110" y2="55" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+          {/* Blue Zone circle */}
+          <circle cx="55" cy="55" r="46" fill="none" stroke="#38bdf8" strokeWidth="1.4" strokeDasharray="4 3" opacity="0.8" />
+          {/* Island contour */}
+          <ellipse cx="55" cy="55" rx="22" ry="20" fill="#556b38" stroke="#bda97d" strokeWidth="2.4" />
+          {/* Shack */}
+          <rect x="49" y="48" width="11" height="9" fill="#d1d5db" rx="1" />
+          {/* Lighthouse dot */}
+          <circle cx="80" cy="48" r="3.5" fill="#f59e0b" />
+          {/* Pier */}
+          <rect x="53" y="72" width="5" height="12" fill="#b9966f" />
+          {/* Air Drop blinking red flare marker */}
+          <circle cx="64" cy="46" r="4" fill="#ef4444" className="radar-pulse" />
+          {/* Active section indicator arrow */}
+          <circle cx="55" cy="84" r="3" fill="#22c55e" />
+        </svg>
+        <div className="minimap-label">ERANGEL · {section.toUpperCase()}</div>
+      </div>
+
+      {toast && (
+        <div className="hud-toast" role="status">
+          {toast}
+        </div>
+      )}
+
+      <div className="drag-hint">CLICK ANY LOOT CRATE OR ADITHYA &middot; DRAG &middot; SCROLL</div>
+
+      {/* Bottom frosted pill navigation */}
+      <nav className="bottom-dock" aria-label="Island navigation">
+        <button
+          type="button"
+          className="dock-item"
+          disabled={curIdx <= 0}
+          onClick={goPrev}
+        >
+          <ChevronLeft size={14} /> Previous
+        </button>
+
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`dock-item ${section === s.id ? 'active' : ''}`}
+            onClick={() => setSection(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          className="dock-item"
+          disabled={curIdx >= SECTIONS.length - 1}
+          onClick={goNext}
+        >
+          Next <ChevronRight size={14} />
+        </button>
+      </nav>
 
       <ProjectModal
         project={selectedProject}
@@ -581,16 +521,16 @@ export default function App() {
           aria-label={selectedCert.title}
           onClick={() => setSelectedCert(null)}
         >
-          <div className="modal-panel cert-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-topbar">
-              <span className="mono-label accent">{selectedCert.issuer}</span>
+              <span className="panel-eyebrow">{selectedCert.issuer}</span>
               <button
                 type="button"
-                className="square-btn"
+                className="top-icon-btn"
                 onClick={() => setSelectedCert(null)}
-                aria-label="Close certificate preview"
+                aria-label="Close certificate"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
             <h3 className="modal-title">{selectedCert.title}</h3>
@@ -602,6 +542,6 @@ export default function App() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
