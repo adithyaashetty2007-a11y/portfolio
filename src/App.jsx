@@ -226,6 +226,16 @@ export default function App() {
             >
               Unwrap my work <ArrowRight size={16} />
             </button>
+
+            <div className="holiday-note" role="note">
+              <span className="note-pin" aria-hidden="true" />
+              <span className="note-stamp">DEC &rsquo;26 &middot; HOLIDAY NOTE</span>
+              <p className="note-text">
+                &ldquo;A small 3D Christmas cottage portfolio I tried for fun during the
+                holidays &mdash; built to run smoothly on normal laptops.&rdquo;
+              </p>
+            </div>
+
             <p className="hero-footnote">
               C &middot; C++ &middot; Java &middot; Python &middot; HTML &middot; CSS
             </p>
