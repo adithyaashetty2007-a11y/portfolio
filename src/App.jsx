@@ -361,7 +361,8 @@ export default function App() {
                     <strong>{e.degree}</strong>
                     <span>{e.school}</span>
                     <small>
-                      {e.period} &middot; {e.score}
+                      {e.period}
+                      {e.score ? ` · ${e.score}` : ''}
                     </small>
                   </div>
                 ))}

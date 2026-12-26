@@ -298,7 +298,6 @@ export const EDUCATION = [
     degree: 'B.E., Computer Science & Engineering',
     school: 'St. Joseph Engineering College (Autonomous), Mangaluru',
     period: '2025 – 2029 (Expected) · Semester III',
-    score: 'SGPA · Sem 1: 7.2 · Sem 2: 8.05',
   },
   {
     degree: 'Pre-University (PCMC)',
