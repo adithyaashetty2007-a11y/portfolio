@@ -390,6 +390,31 @@ export default function App() {
                 ))}
               </div>
             </div>
+
+            <div className="skill-group">
+              <div className="skill-group-head">Award Moment</div>
+              <button
+                type="button"
+                className="award-photo-card"
+                onClick={() =>
+                  setSelectedCert({
+                    title: 'IDEASPARK 2026 — Team MORTAL',
+                    issuer: 'St. Joseph Engineering College, Mangaluru',
+                    image: './ideaspark-2026-winner.jpg',
+                  })
+                }
+              >
+                <img
+                  src="./ideaspark-2026-winner.jpg"
+                  alt="IDEASPARK 2026 winning moment with Team MORTAL at SJEC"
+                  className="award-photo-thumb"
+                />
+                <div className="award-photo-meta">
+                  <strong>IDEASPARK 2026 — Team MORTAL</strong>
+                  <span>Click to enlarge photo ↗</span>
+                </div>
+              </button>
+            </div>
           </section>
         )}
 
