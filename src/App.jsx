@@ -215,7 +215,7 @@ export default function App() {
               See my work <ArrowRight size={16} />
             </button>
             <p className="hero-footnote">
-              IDEASPARK 2026 Winner / C &middot; C++ &middot; Java &middot; Python &middot; HTML &middot; CSS
+              C &middot; C++ &middot; Java &middot; Python &middot; HTML &middot; CSS
             </p>
           </section>
         )}
@@ -429,8 +429,8 @@ export default function App() {
           <strong>GDG SJEC</strong>
         </div>
         <div className="hud-chip amber">
-          <small>WIN</small>
-          <strong>IDEASPARK ’26</strong>
+          <small>CLUB</small>
+          <strong>NUCLEUS SJEC</strong>
         </div>
         <div className="hud-chip">
           <small>NETWORK</small>

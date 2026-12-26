@@ -3,7 +3,7 @@ export const PROFILE = {
   lastName: 'SHETTY',
   fullName: 'Adithya A Shetty',
   eyebrow: 'CSE ’29 · GDG TECH TEAM · NUCLEUS SJEC · MANGALURU',
-  role: 'CSE Undergrad ’29 · IDEASPARK 2026 Winner · Intermediate Builder',
+  role: 'CSE Undergrad ’29 · GDG Tech Team · Intermediate Builder',
   location: 'Mangaluru, Karnataka, India',
   college: 'St. Joseph Engineering College (Autonomous)',
   email: 'adithyaashetty2007@gmail.com',
@@ -18,13 +18,13 @@ export const PROFILE = {
 export const TERMINAL_LINES = [
   { cmd: 'whoami', out: 'Adithya A Shetty // Intermediate CSE Student @ SJEC' },
   { cmd: 'cat roles.txt', out: '→ GDG on Campus SJEC — Technical Team Member' },
-  { cmd: 'cat awards.txt', out: '★ IDEASPARK 2026 Winner — Team MORTAL (₹8,000)' },
+  { cmd: 'cat clubs.txt', out: '→ Nucleus SJEC Member · GDG Tech Team' },
   { cmd: 'ls core_skills/', out: 'C  C++  Java  Python  HTML  CSS  OOP  DSA' },
   { cmd: 'status --mindset', out: 'STILL LEARNING · USING AI RESPONSIBLY' },
 ];
 
 export const MARQUEE_ITEMS = [
-  'IDEASPARK 2026 WINNER',
+  'SJEC MANGALURU',
   'GDG ON CAMPUS SJEC',
   'C · C++ · JAVA · PYTHON',
   'HTML & CSS',
@@ -39,7 +39,7 @@ export const MARQUEE_ITEMS = [
 ];
 
 export const STATS = [
-  { num: '01', label: 'IDEASPARK ’26', sub: 'Winner · ₹8,000 Prize' },
+  { num: '2029', label: 'B.E. CSE', sub: 'SJEC Mangaluru · Sem III' },
   { num: 'GDG', label: 'TECH TEAM', sub: 'GDG SJEC & Nucleus Member' },
   { num: '1K+', label: 'LINKEDIN', sub: '1,019 Followers' },
   { num: '06', label: 'CERTIFICATES', sub: 'CS50W · Cloud · Replit' },
@@ -333,7 +333,7 @@ export const ABOUT_TABS = [
     label: 'THE BUILDER',
     heading: 'Not an expert yet — just building and learning consistently.',
     body: [
-      'I am an intermediate Computer Science & Engineering student at St. Joseph Engineering College, Mangaluru, part of the GDG on Campus SJEC Technical Team and an IDEASPARK 2026 Winner with Team MORTAL.',
+      'I am an intermediate Computer Science & Engineering student at St. Joseph Engineering College, Mangaluru, part of the GDG on Campus SJEC Technical Team and Nucleus SJEC.',
       'Most of my projects are works in progress and learning experiments. I like taking a real problem, trying to build a working version, finding where it breaks, and understanding one more layer each time.',
     ],
   },

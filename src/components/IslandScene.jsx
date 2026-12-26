@@ -721,7 +721,7 @@ function createAdithyaCharacter() {
     "Hi! I'm Adithya 👋",
     'Got the M416 Glacier ❄️',
     'Dropped into Erangel!',
-    'IDEASPARK ’26 Winner',
+    'Check out the loot crates!',
     'Still learning AI ✨',
   ];
   const bubbleCanvas = document.createElement('canvas');
@@ -1311,7 +1311,7 @@ export default function IslandScene({ section, theme, lowPower, onFallback, onAi
     crateSkills.group.rotation.y = 0.4;
     island.group.add(crateSkills.group);
 
-    const crateJourney = createLootCrate(0x1f2429, 0xf59e0b, 0.72); // Black & Gold IDEASPARK crate -> Journey
+    const crateJourney = createLootCrate(0x1f2429, 0xf59e0b, 0.72); // Black & Gold crate -> Journey
     crateJourney.group.position.set(2.35, island.surfaceY, 0.35);
     crateJourney.group.rotation.y = -0.35;
     island.group.add(crateJourney.group);
