@@ -11,6 +11,7 @@ import {
   Linkedin,
   Mail,
   Moon,
+  Sparkles,
   Sun,
   X,
   Zap,
@@ -39,14 +40,14 @@ const SECTIONS = [
 
 export default function App() {
   const [section, setSection] = useState('home');
-  const [theme, setTheme] = useState('day');
+  const [theme, setTheme] = useState('twilight');
   const [lowPower, setLowPower] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
   const [category, setCategory] = useState('ALL');
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedCert, setSelectedCert] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [dropReplayKey, setDropReplayKey] = useState(0);
+  const [sparkleKey, setSparkleKey] = useState(0);
   const [toast, setToast] = useState('');
 
   const showToast = useCallback((msg) => {
@@ -54,15 +55,13 @@ export default function App() {
     setTimeout(() => setToast(''), 2400);
   }, []);
 
-  const handleAirDropClick = useCallback(() => {
-    setSection('projects');
-    showToast('SUPPLY DROP OPENED → PROJECTS');
-  }, [showToast]);
-
-  const handleCrateClick = useCallback((target, label) => {
-    setSection(target);
-    showToast(`${label} → ${target.toUpperCase()}`);
-  }, [showToast]);
+  const handleGiftClick = useCallback(
+    (target, label) => {
+      setSection(target);
+      showToast(`${label} → ${target.toUpperCase()}`);
+    },
+    [showToast]
+  );
 
   const curIdx = SECTIONS.findIndex((s) => s.id === section);
 
@@ -116,54 +115,66 @@ export default function App() {
   };
 
   return (
-    <div className={`app-shell ${theme === 'sunset' ? 'sunset' : ''}`}>
+    <div className={`app-shell ${theme === 'morning' ? 'morning' : ''}`}>
       {!webglFallback && (
         <IslandScene
           section={section}
           theme={theme}
           lowPower={lowPower}
           onFallback={handleFallback}
-          onAirDropClick={handleAirDropClick}
-          onCrateClick={handleCrateClick}
-          dropReplayKey={dropReplayKey}
+          onGiftClick={handleGiftClick}
+          sparkleKey={sparkleKey}
         />
       )}
       <div className="read-scrim" aria-hidden="true" />
 
-      {/* Subtle status chip */}
       <button
         type="button"
         className="perf-hint"
         onClick={() => setLowPower((v) => !v)}
-        title="Toggle ultra-light mode for maximum battery & FPS on older laptops"
+        title="Toggle Eco mode for older laptops"
       >
         <span className="perf-dot" style={{ background: lowPower ? '#fbbf24' : '#4ade80' }} />
         <Zap size={12} />
-        {lowPower ? 'ECO FPS · SAFE ZONE' : 'ERANGEL 3D · SMOOTH FPS'}
+        {lowPower ? 'ECO WINTER 3D' : 'SMOOTH WINTER 3D'}
       </button>
 
-      {/* Top-right pill actions */}
+      <div className="home-hud-strip" aria-label="Status overview">
+        <div className="hud-chip">
+          <small>ROLE</small>
+          <strong>GDG SJEC</strong>
+        </div>
+        <div className="hud-chip gold">
+          <small>CLUB</small>
+          <strong>NUCLEUS SJEC</strong>
+        </div>
+        <div className="hud-chip">
+          <small>NETWORK</small>
+          <strong>1,019</strong>
+        </div>
+      </div>
+
       <div className="top-controls" aria-label="Quick links">
         <button
           type="button"
           className="top-icon-btn"
-          title="Replay Air Drop Parachute"
-          aria-label="Replay air drop parachute"
+          title="Sparkle the Christmas Tree"
+          aria-label="Sparkle the Christmas tree"
           onClick={() => {
-            setDropReplayKey((k) => k + 1);
-            showToast('INCOMING SUPPLY DROP!');
+            setSparkleKey((k) => k + 1);
+            showToast('MERRY CHRISTMAS · TREE SPARKLE!');
           }}
         >
-          <Zap size={15} />
+          <Sparkles size={15} />
         </button>
         <button
           type="button"
           className="top-icon-btn"
-          aria-label={`Switch to ${theme === 'day' ? 'sunset' : 'daylight'} lighting`}
-          onClick={() => setTheme((t) => (t === 'day' ? 'sunset' : 'day'))}
-          title={theme === 'day' ? 'Golden Sunset' : 'Coastal Daylight'}
+          aria-label={`Switch to ${theme === 'twilight' ? 'morning' : 'twilight'}`}
+          onClick={() => setTheme((t) => (t === 'twilight' ? 'morning' : 'twilight'))}
+          title={theme === 'twilight' ? 'Himalayan Morning' : 'Christmas Twilight'}
         >
-          {theme === 'day' ? <Moon size={15} /> : <Sun size={15} />}
+          {theme === 'twilight' ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <a
           href={PROFILE.github}
@@ -174,11 +185,7 @@ export default function App() {
         >
           <Github size={15} />
         </a>
-        <a
-          href={`mailto:${PROFILE.email}`}
-          className="top-icon-btn"
-          aria-label="Email"
-        >
+        <a href={`mailto:${PROFILE.email}`} className="top-icon-btn" aria-label="Email">
           <Mail size={15} />
         </a>
         <a
@@ -191,12 +198,17 @@ export default function App() {
         </a>
       </div>
 
-      {/* Stage overlay content synced to current island */}
+      {toast && (
+        <div className="hud-toast" role="status">
+          {toast}
+        </div>
+      )}
+
       <main className="stage-overlay">
         {section === 'home' && (
           <section className="home-hero">
             <p className="hero-eyebrow">
-              SAFE ZONE &middot; SJEC MANGALURU &middot; CSE &rsquo;29 &middot; GDG TECH TEAM
+              HIMALAYAN WINTER &middot; CSE &rsquo;29 &middot; GDG SJEC &middot; NUCLEUS
             </p>
             <h1 className="hero-serif">
               Adithya
@@ -204,15 +216,15 @@ export default function App() {
             </h1>
             <div className="hero-rule" />
             <p className="hero-copy">
-              I&rsquo;m an intermediate student at SJEC Mangaluru learning to build real
-              projects and use AI properly — not claiming to be an expert yet.
+              Welcome to my snowy Himalayan cottage. I&rsquo;m an intermediate student at SJEC
+              Mangaluru learning to build real projects and use AI properly — not an expert yet.
             </p>
             <button
               type="button"
               className="hero-btn-cream"
               onClick={() => setSection('projects')}
             >
-              See my work <ArrowRight size={16} />
+              Unwrap my work <ArrowRight size={16} />
             </button>
             <p className="hero-footnote">
               C &middot; C++ &middot; Java &middot; Python &middot; HTML &middot; CSS
@@ -423,61 +435,9 @@ export default function App() {
         )}
       </main>
 
-      <div className="home-hud-strip" aria-label="Status overview">
-        <div className="hud-chip">
-          <small>ROLE</small>
-          <strong>GDG SJEC</strong>
-        </div>
-        <div className="hud-chip amber">
-          <small>CLUB</small>
-          <strong>NUCLEUS SJEC</strong>
-        </div>
-        <div className="hud-chip">
-          <small>NETWORK</small>
-          <strong>1,019</strong>
-        </div>
-      </div>
+      <div className="drag-hint">CLICK GIFTS OR ADITHYA &middot; DRAG &middot; SCROLL</div>
 
-      {/* Tactical Erangel Mini-Map Radar (pure CSS/SVG — zero GPU cost!) */}
-      <div className="minimap-hud" aria-label="Erangel mini-map radar">
-        <svg viewBox="0 0 110 110" className="minimap-svg">
-          <defs>
-            <radialGradient id="zoneFade" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#1b434f" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#0f252e" stopOpacity="0.95" />
-            </radialGradient>
-          </defs>
-          <rect width="110" height="110" fill="url(#zoneFade)" rx="10" />
-          <line x1="55" y1="0" x2="55" y2="110" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-          <line x1="0" y1="55" x2="110" y2="55" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
-          {/* Blue Zone circle */}
-          <circle cx="55" cy="55" r="46" fill="none" stroke="#38bdf8" strokeWidth="1.4" strokeDasharray="4 3" opacity="0.8" />
-          {/* Island contour */}
-          <ellipse cx="55" cy="55" rx="22" ry="20" fill="#556b38" stroke="#bda97d" strokeWidth="2.4" />
-          {/* Shack */}
-          <rect x="49" y="48" width="11" height="9" fill="#d1d5db" rx="1" />
-          {/* Lighthouse dot */}
-          <circle cx="80" cy="48" r="3.5" fill="#f59e0b" />
-          {/* Pier */}
-          <rect x="53" y="72" width="5" height="12" fill="#b9966f" />
-          {/* Air Drop blinking red flare marker */}
-          <circle cx="64" cy="46" r="4" fill="#ef4444" className="radar-pulse" />
-          {/* Active section indicator arrow */}
-          <circle cx="55" cy="84" r="3" fill="#22c55e" />
-        </svg>
-        <div className="minimap-label">ERANGEL · {section.toUpperCase()}</div>
-      </div>
-
-      {toast && (
-        <div className="hud-toast" role="status">
-          {toast}
-        </div>
-      )}
-
-      <div className="drag-hint">CLICK ANY LOOT CRATE OR ADITHYA &middot; DRAG &middot; SCROLL</div>
-
-      {/* Bottom frosted pill navigation */}
-      <nav className="bottom-dock" aria-label="Island navigation">
+      <nav className="bottom-dock" aria-label="Portfolio navigation">
         <button
           type="button"
           className="dock-item"
