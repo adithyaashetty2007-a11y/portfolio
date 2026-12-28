@@ -41,8 +41,8 @@ import {
   BagModal,
   FetchBoxModal,
   HowToPlayModal,
-  SupermarketModal,
 } from './components/WorldModals.jsx';
+import { MARKET_ITEMS } from './data/worldItems.js';
 import { sound } from './utils/sound.js';
 import {
   CERTIFICATIONS,
@@ -341,8 +341,13 @@ export default function App() {
         showToast("KNOCK KNOCK! Inside Friend's Home — PS, TV & Food! 🎮", 3600);
         return;
       } else if (target === 'market') {
-        sound.beep(520, 0.07, 'triangle', 0.045);
-        showToast('WELCOME TO 24/7 MINI SUPERMARKET 🛍️');
+        sound.doorOpen();
+        setSection('home');
+        setPlayMode(true);
+        setIndoorRoom('market');
+        setIsSleeping(false);
+        showToast('INSIDE 24/7 MART · Walk to Lays or Chocolate aisles! 🛍️', 3600);
+        return;
       } else if (target === 'fetchbox') {
         sound.beep(660, 0.07, 'sine', 0.045);
         showToast('FETCH BOX · PICK A CHILLED JUICE 🧃');
@@ -418,9 +423,30 @@ export default function App() {
         sound.doorOpen();
         setIndoorRoom(null);
         showToast('Stepped back outside onto West Terrace! 👋');
+      } else if (target === 'mart_exit') {
+        sound.doorOpen();
+        setIndoorRoom(null);
+        showToast('Stepped back outside onto East Terrace! 👋');
+      } else if (target === 'checkout') {
+        sound.cash();
+        setActivePlace('bag');
+        showToast('Checkout counter — check your Bag! 🛍️');
+      } else if (target.startsWith('buy_')) {
+        const itemId = target.slice(4);
+        const item = MARKET_ITEMS.find((x) => x.id === itemId);
+        if (!item) return;
+        if (coins < item.price) {
+          showToast(`Need ${item.price} coins for ${item.name}!`);
+          return;
+        }
+        setCoins((c) => c - item.price);
+        setBoughtAtStore(true);
+        setInventory((prev) => ({ ...prev, [item.id]: (prev[item.id] || 0) + 1 }));
+        sound.cash();
+        showToast(`BOUGHT ${item.name.toUpperCase()} · -${item.price} COINS 🛍️`);
       }
     },
-    [isSleeping, showToast]
+    [coins, isSleeping, showToast]
   );
 
   // Automatic Night Shift + Sleepy yawn once Portfolio + Mart purchase + Friend's Home are all done and player is back home!
@@ -518,7 +544,7 @@ export default function App() {
       setQuestOpen(false);
       setPlayMode(true);
       setSection('home');
-      if (target === 'myhome' || target === 'neighbor') {
+      if (target === 'myhome' || target === 'neighbor' || target === 'market') {
         handleWorldInteract(target);
         return;
       }
@@ -720,7 +746,7 @@ export default function App() {
               showToast('Back out on your rooftop!');
             }}
           >
-            <ArrowLeft size={13} /> {indoorRoom === 'friend' ? 'Outside' : 'Rooftop'}
+            <ArrowLeft size={13} /> {indoorRoom === 'myhome' ? 'Rooftop' : 'Outside'}
           </button>
         )}
 
@@ -1386,7 +1412,9 @@ export default function App() {
       )}
 
       <div className="drag-hint">
-        {indoorRoom === 'friend'
+        {indoorRoom === 'market'
+          ? 'WASD WALK · E OR CLICK LAYS / CHOCOLATES / CHECKOUT / EXIT'
+          : indoorRoom === 'friend'
           ? 'WASD WALK · E OR CLICK TV / PLAYSTATION / DINING TABLE / EXIT'
           : indoorRoom === 'myhome'
           ? 'WASD WALK · E OR CLICK BIG BED / CAT MAT / FRIDGE / STOVE / EXIT'
@@ -1431,14 +1459,6 @@ export default function App() {
       <ProjectModal
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
-      />
-
-      <SupermarketModal
-        open={activePlace === 'market'}
-        onClose={() => setActivePlace(null)}
-        coins={coins}
-        inventory={inventory}
-        onBuy={handleBuyItem}
       />
 
       <FetchBoxModal

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createHomeInterior } from './homeInterior3D.js';
 import { createFriendHome } from './friendHome3D.js';
+import { createSupermarket3D } from './supermarket3D.js';
 
 export const ROOFTOP_VIEWS = {
   home: {
@@ -1414,6 +1415,32 @@ export default function IslandScene({
     let prevIndoorRoom = stateRef.current.indoorRoom;
     let mealFlip = 0;
 
+    // ─── REAL 3D CUTAWAY 24/7 MART (Snack Aisles, Lays, Chocolates, Cashier) ───
+    const martCashier = createVisitor({
+      shirtHex: 0xf97316,
+      hairHex: 0x1e1818,
+      msg: 'Welcome to 24/7 Mart! 🛍️',
+      prop: 'cup',
+    });
+    const mart3D = createSupermarket3D(martCashier);
+    const martAdithya = createAdithyaCharacter();
+    martAdithya.guy.position.set(-0.2, 0.06, 1.85);
+    martAdithya.guy.rotation.y = Math.PI;
+    martAdithya.bubble.visible = false;
+    mart3D.root.add(martAdithya.guy);
+    scene.add(mart3D.root);
+
+    const martProps = [
+      { obj: mart3D.laysClassicGroup, ring: mart3D.classicRing, target: 'buy_lays_classic', prompt: 'BUY LAYS CLASSIC (20 COINS)', px: -1.25, pz: 0.02, radius: 1.25 },
+      { obj: mart3D.laysMasalaGroup, ring: mart3D.masalaRing, target: 'buy_lays_masala', prompt: 'BUY LAYS MASALA (25 COINS)', px: -1.25, pz: -1.42, radius: 1.25 },
+      { obj: mart3D.chocoDairyGroup, ring: mart3D.dairyRing, target: 'buy_choco_dairy', prompt: 'BUY MILK CHOCO (30 COINS)', px: 1.65, pz: -0.02, radius: 1.25 },
+      { obj: mart3D.chocoDarkGroup, ring: mart3D.darkRing, target: 'buy_choco_dark', prompt: 'BUY DARK CHOCO (35 COINS)', px: 1.65, pz: -1.42, radius: 1.25 },
+      { obj: mart3D.checkoutGroup, ring: mart3D.checkoutRing, target: 'checkout', prompt: 'CHECKOUT / OPEN BAG', px: 2.1, pz: -0.65, radius: 1.3 },
+      { obj: mart3D.exitGroup, ring: mart3D.exitRing, target: 'mart_exit', prompt: 'EXIT TO EAST TERRACE', px: -0.2, pz: 2.65, radius: 1.4 },
+    ];
+    let martHeading = Math.PI;
+    let martWalkPhase = 0;
+
     // ─── COZY NEIGHBORHOOD HOUSES AROUND THE ROOFTOP (5 scenic background islands) ───
     const neighborSpecs = [
       { x: -10.8, y: -0.7, z: -5.8, rotY: 0.55, w: 3.1, h: 2.5, d: 2.6, wallHex: 0xeed9c4, roofHex: 0xb4533c, hasTree: true, hasLamp: true },
@@ -1711,6 +1738,15 @@ export default function IslandScene({
         stateRef.current.onIndoorAction?.(activeNearTarget);
         return;
       }
+      if (stateRef.current.indoorRoom === 'market') {
+        if (activeNearTarget.startsWith('buy_')) {
+          martCashier.hopVel = 0.11;
+          martCashier.bubble.visible = true;
+          martCashier.bubbleTimer = 2.4;
+        }
+        stateRef.current.onIndoorAction?.(activeNearTarget);
+        return;
+      }
       if (activeNearTarget === 'cat') {
         catHopVel = 0.12;
         kitty.bubble.visible = true;
@@ -1840,6 +1876,28 @@ export default function IslandScene({
           isDragging = false;
           return;
         }
+        if (stateRef.current.indoorRoom === 'market') {
+          if (raycaster.intersectObject(martCashier.group, true).length > 0) {
+            martCashier.hopVel = 0.12;
+            martCashier.bubble.visible = true;
+            martCashier.bubbleTimer = 2.8;
+            stateRef.current.onCustomerClick?.();
+          } else {
+            for (const p of martProps) {
+              if (raycaster.intersectObject(p.obj, true).length > 0) {
+                if (p.target.startsWith('buy_')) {
+                  martCashier.hopVel = 0.11;
+                  martCashier.bubble.visible = true;
+                  martCashier.bubbleTimer = 2.4;
+                }
+                stateRef.current.onIndoorAction?.(p.target);
+                break;
+              }
+            }
+          }
+          isDragging = false;
+          return;
+        }
         if (raycaster.intersectObject(kitty.cat, true).length > 0) {
           catHopVel = 0.12;
           kitty.bubble.visible = true;
@@ -1959,10 +2017,20 @@ export default function IslandScene({
           friendHeading = Math.PI;
           friendHost.bubble.visible = true;
           friendHost.bubbleTimer = 3.2;
+        } else if (roomNow === 'market') {
+          martAdithya.guy.position.set(-0.2, 0.06, 1.85);
+          martAdithya.guy.rotation.y = Math.PI;
+          martHeading = Math.PI;
+          martCashier.bubble.visible = true;
+          martCashier.bubbleTimer = 3.2;
         } else if (leftRoom === 'friend') {
           adithya.guy.position.set(-10.15, 0.06, 2.25);
           adithya.guy.rotation.y = Math.PI / 2;
           playerHeading = Math.PI / 2;
+        } else if (leftRoom === 'market') {
+          adithya.guy.position.set(10.55, 0.06, 2.2);
+          adithya.guy.rotation.y = -Math.PI / 2;
+          playerHeading = -Math.PI / 2;
         } else {
           adithya.guy.position.set(-1.52, 0.06, -0.25);
           adithya.guy.rotation.y = 0;
@@ -1980,6 +2048,119 @@ export default function IslandScene({
       stars.visible = !isInside;
       indoor.root.visible = roomNow === 'myhome';
       friendHome.root.visible = roomNow === 'friend';
+      mart3D.root.visible = roomNow === 'market';
+
+      if (roomNow === 'market') {
+        rain.visible = false;
+        scene.background.lerp(new THREE.Color(0x1e293b), 0.08);
+        scene.fog.density += (0.004 - scene.fog.density) * 0.08;
+        hemi.intensity += (1.35 - hemi.intensity) * 0.08;
+        keyLight.intensity += (1.05 - keyLight.intensity) * 0.08;
+
+        let mmx = 0;
+        let mmz = 0;
+        if (!stateRef.current.modalOpen) {
+          if (keys['w'] || keys['arrowup']) mmz -= 1;
+          if (keys['s'] || keys['arrowdown']) mmz += 1;
+          if (keys['a'] || keys['arrowleft']) mmx -= 1;
+          if (keys['d'] || keys['arrowright']) mmx += 1;
+          if (touchMoveRef?.current) {
+            mmx += touchMoveRef.current.x;
+            mmz += touchMoveRef.current.z;
+          }
+        }
+        const mMoving = Math.hypot(mmx, mmz) > 0.05;
+        if (mMoving) {
+          const len = Math.hypot(mmx, mmz);
+          const spd = (keys['shift'] ? 4.8 : 3.4) * dt;
+          const cx = martAdithya.guy.position.x;
+          const cz = martAdithya.guy.position.z;
+          const nx = cx + (mmx / len) * spd;
+          const nz = cz + (mmz / len) * spd;
+          if (mart3D.isMartWalkable(nx, nz)) {
+            martAdithya.guy.position.x = nx;
+            martAdithya.guy.position.z = nz;
+          } else if (mart3D.isMartWalkable(nx, cz)) {
+            martAdithya.guy.position.x = nx;
+          } else if (mart3D.isMartWalkable(cx, nz)) {
+            martAdithya.guy.position.z = nz;
+          }
+          const tAng = Math.atan2(mmx, mmz);
+          let diff = tAng - martHeading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          martHeading += diff * 0.18;
+          martAdithya.guy.rotation.y = martHeading;
+          martWalkPhase += dt * 10;
+          martAdithya.legPivots[0].rotation.x = Math.sin(martWalkPhase) * 0.5;
+          martAdithya.legPivots[1].rotation.x = -Math.sin(martWalkPhase) * 0.5;
+          martAdithya.guy.position.y = 0.06 + Math.abs(Math.sin(martWalkPhase)) * 0.07;
+        } else {
+          martAdithya.legPivots[0].rotation.x *= 0.8;
+          martAdithya.legPivots[1].rotation.x *= 0.8;
+          martAdithya.guy.position.y = 0.06;
+        }
+
+        if (!prefersReduced) {
+          if (martCashier.hopY > 0 || martCashier.hopVel !== 0) {
+            martCashier.hopY += martCashier.hopVel;
+            martCashier.hopVel -= 0.012;
+            if (martCashier.hopY <= 0) {
+              martCashier.hopY = 0;
+              martCashier.hopVel = 0;
+            }
+          }
+          martCashier.group.position.y = 0.06 + martCashier.hopY;
+          if (martCashier.bubbleTimer > 0) {
+            martCashier.bubbleTimer -= dt;
+            if (martCashier.bubbleTimer <= 0) martCashier.bubble.visible = false;
+          }
+        }
+
+        if (interactRef.current > 0) {
+          interactRef.current = 0;
+          triggerInteract();
+        }
+
+        let near = null;
+        let best = Infinity;
+        for (const p of martProps) {
+          const d = Math.hypot(
+            martAdithya.guy.position.x - p.px,
+            martAdithya.guy.position.z - p.pz
+          );
+          if (d < p.radius && d < best) {
+            best = d;
+            near = { target: p.target, prompt: p.prompt };
+          }
+        }
+        activeNearTarget = near ? near.target : null;
+        const keyStr = near ? `m:${near.target}` : '';
+        if (keyStr !== lastNearSent) {
+          lastNearSent = keyStr;
+          stateRef.current.onNearChange?.(near);
+        }
+        martProps.forEach((p, i) => {
+          const active = activeNearTarget === p.target;
+          p.ring.material.opacity = active ? 0.95 : 0.45;
+          if (!prefersReduced) {
+            const s = (active ? 1.1 : 1.0) + Math.sin(t * 3 + i) * 0.05;
+            p.ring.scale.set(s, s, 1);
+          }
+        });
+
+        dragAngle += (targetDragAngle - dragAngle) * 0.08;
+        zoomFactor += (targetZoom - zoomFactor) * 0.08;
+        lookGoal.set(0.0, 1.05, -144.2);
+        offset.set(0, 6.4, 10.8).multiplyScalar(zoomFactor);
+        offset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, dragAngle * 0.55);
+        posGoal.copy(lookGoal).add(offset);
+        camera.position.lerp(posGoal, prefersReduced ? 1 : 0.085);
+        currentLook.lerp(lookGoal, prefersReduced ? 1 : 0.085);
+        camera.lookAt(currentLook);
+        renderer.render(scene, camera);
+        return;
+      }
 
       if (roomNow === 'friend') {
         rain.visible = false;
