@@ -40,7 +40,6 @@ import ProjectModal from './components/ProjectModal.jsx';
 import {
   BagModal,
   FetchBoxModal,
-  HomeInteriorModal,
   HowToPlayModal,
   NeighborHomeModal,
   SupermarketModal,
@@ -155,6 +154,8 @@ export default function App() {
   const [visitedFriend, setVisitedFriend] = useState(initialSave.visitedFriend);
   const [nightShiftDone, setNightShiftDone] = useState(initialSave.nightShiftDone);
   const [sleptInBed, setSleptInBed] = useState(initialSave.sleptInBed);
+  const [insideHome, setInsideHome] = useState(false);
+  const [isSleeping, setIsSleeping] = useState(false);
   const [currentZone, setCurrentZone] = useState('home');
   const [sleepyTrigger, setSleepyTrigger] = useState(0);
   const [wakeTrigger, setWakeTrigger] = useState(0);
@@ -342,15 +343,63 @@ export default function App() {
         showToast('FETCH BOX · PICK A CHILLED JUICE 🧃');
       } else if (target === 'myhome') {
         sound.doorOpen();
+        setSection('home');
+        setPlayMode(true);
+        setInsideHome(true);
+        setIsSleeping(false);
         showToast(
           sleepyReady
-            ? 'OPENING DOOR · BEDTIME INSIDE 😴'
-            : 'WELCOME INSIDE MY HOME 🏠'
+            ? 'INSIDE HOME · Walk to the big bed to sleep 😴'
+            : 'INSIDE HOME · Kitchen, Big Bed & Cat Mat! 🏠',
+          3600
         );
+        return;
       }
       setActivePlace(target);
     },
     [showToast, sleepyReady]
+  );
+
+  const handleIndoorAction = useCallback(
+    (target) => {
+      if (target === 'bed') {
+        if (!isSleeping) {
+          setIsSleeping(true);
+          setSleptInBed(true);
+          setEnergy(100);
+          setTheme('night');
+          sound.lullaby();
+          showToast('GOODNIGHT! Sleeping in the big bed · Cat on mat 🌙', 3800);
+        } else {
+          setIsSleeping(false);
+          setInsideHome(false);
+          setTheme('day');
+          setRainOn(false);
+          sound.setRain(false);
+          setEnergy(100);
+          setWakeTrigger((k) => k + 1);
+          sound.unlock();
+          showToast('GOOD MORNING! Fresh Sunny Day ☀️', 3000);
+        }
+      } else if (target === 'catmat') {
+        sound.meow();
+        setCatPets((p) => p + 1);
+        showToast('Your cat is purring on its small mat! 🐾');
+      } else if (target === 'fridge') {
+        sound.doorOpen();
+        setActivePlace('bag');
+      } else if (target === 'stove') {
+        setEnergy((e) => Math.min(100, e + 20));
+        sound.nom();
+        showToast('Brewed hot chai in the kitchen! +20% Energy ☕');
+      } else if (target === 'exit') {
+        sound.doorOpen();
+        setIsSleeping(false);
+        setInsideHome(false);
+        showToast('Stepped back out to your rooftop! 👋');
+      }
+    },
+    [isSleeping, showToast]
   );
 
   // Automatic Night Shift + Sleepy yawn once Portfolio + Mart purchase + Friend's Home are all done and player is back home!
@@ -448,6 +497,12 @@ export default function App() {
       setQuestOpen(false);
       setPlayMode(true);
       setSection('home');
+      if (target === 'myhome') {
+        handleWorldInteract('myhome');
+        return;
+      }
+      setInsideHome(false);
+      setIsSleeping(false);
       setTeleportTarget((prev) => ({ target, seq: prev.seq + 1 }));
       handleWorldInteract(target);
     },
@@ -483,6 +538,8 @@ export default function App() {
     setVisitedFriend(false);
     setNightShiftDone(false);
     setSleptInBed(false);
+    setInsideHome(false);
+    setIsSleeping(false);
     setTheme('day');
     setRainOn(false);
     sound.setRain(false);
@@ -602,6 +659,9 @@ export default function App() {
           onJump={handleJump}
           onFirework={handleFirework}
           onAvatarClick={handleAvatarClick}
+          onIndoorAction={handleIndoorAction}
+          insideHome={insideHome}
+          isSleeping={isSleeping}
           sleepyReady={sleepyReady}
           sleepyTrigger={sleepyTrigger}
           wakeTrigger={wakeTrigger}
@@ -628,7 +688,22 @@ export default function App() {
           {lowPower ? 'ECO 3D' : 'SMOOTH 3D'}
         </button>
 
-        {playMode && section === 'home' && (
+        {insideHome && (
+          <button
+            type="button"
+            className="back-intro-btn"
+            onClick={() => {
+              sound.doorOpen();
+              setIsSleeping(false);
+              setInsideHome(false);
+              showToast('Back out on your rooftop!');
+            }}
+          >
+            <ArrowLeft size={13} /> Rooftop
+          </button>
+        )}
+
+        {!insideHome && playMode && section === 'home' && (
           <button
             type="button"
             className="back-intro-btn"
@@ -1290,10 +1365,12 @@ export default function App() {
       )}
 
       <div className="drag-hint">
-        WASD MOVE &middot; SPACE JUMP &middot; E OPEN &middot; Q QUESTS &middot; CLICK DOOR / CAT / VISITORS
+        {insideHome
+          ? 'WASD WALK · E OR CLICK BIG BED / CAT MAT / FRIDGE / STOVE / EXIT'
+          : 'WASD MOVE · SPACE JUMP · E OPEN · Q QUESTS · CLICK DOOR / CAT / VISITORS'}
       </div>
 
-      <nav className="bottom-dock" aria-label="Portfolio navigation">
+      <nav className="bottom-dock" aria-label="Portfolio navigation" style={insideHome ? { display: 'none' } : undefined}>
         <button
           type="button"
           className="dock-item"
@@ -1380,27 +1457,6 @@ export default function App() {
       <HowToPlayModal
         open={activePlace === 'help'}
         onClose={() => setActivePlace(null)}
-      />
-
-      <HomeInteriorModal
-        open={activePlace === 'myhome'}
-        onClose={() => setActivePlace(null)}
-        sleepy={sleepyReady}
-        energy={energy}
-        inventory={inventory}
-        onConsume={handleConsumeItem}
-        onSleep={handleSleepInBed}
-        onWakeSunny={handleWakeSunny}
-        onKitchenAction={(kind, msg) => {
-          setEnergy((e) => Math.min(100, e + (kind === 'chai' ? 20 : 12)));
-          sound.nom();
-          showToast(msg);
-        }}
-        onPetCatInside={() => {
-          sound.meow();
-          setCatPets((p) => p + 1);
-          showToast('Your cat is purring on its small mat! 🐾');
-        }}
       />
 
       {selectedCert && (

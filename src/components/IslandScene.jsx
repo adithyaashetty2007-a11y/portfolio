@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { createHomeInterior } from './homeInterior3D.js';
 
 export const ROOFTOP_VIEWS = {
   home: {
@@ -672,6 +673,9 @@ export default function IslandScene({
   onJump,
   onFirework,
   onAvatarClick,
+  onIndoorAction,
+  insideHome = false,
+  isSleeping = false,
   sleepyReady = false,
   sleepyTrigger = 0,
   wakeTrigger = 0,
@@ -693,6 +697,8 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
+    insideHome,
+    isSleeping,
     sleepyReady,
     onPropClick,
     onWorldInteract,
@@ -705,6 +711,7 @@ export default function IslandScene({
     onJump,
     onFirework,
     onAvatarClick,
+    onIndoorAction,
   });
   stateRef.current = {
     section,
@@ -715,6 +722,8 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
+    insideHome,
+    isSleeping,
     sleepyReady,
     onPropClick,
     onWorldInteract,
@@ -727,6 +736,7 @@ export default function IslandScene({
     onJump,
     onFirework,
     onAvatarClick,
+    onIndoorAction,
   };
   const interactRef = useRef(0);
   const knockRef = useRef(0);
@@ -1356,6 +1366,30 @@ export default function IslandScene({
 
     scene.add(rooftop);
 
+    // ─── REAL 3D CUTAWAY HOME INTERIOR (Kitchen + Big Bed + Small Cat Mat) ───
+    const indoorCat = createCodingCat();
+    const indoor = createHomeInterior(indoorCat);
+    const indoorAdithya = createAdithyaCharacter();
+    indoorAdithya.guy.position.set(-0.35, 0.06, 1.85);
+    indoorAdithya.guy.rotation.y = Math.PI;
+    indoorAdithya.bubble.visible = false;
+    indoor.root.add(indoorAdithya.guy);
+    scene.add(indoor.root);
+
+    const indoorProps = [
+      { obj: indoor.bedGroup, ring: indoor.bedRing, target: 'bed', prompt: 'SLEEP IN BIG BED', px: 2.25, pz: 0.35, radius: 1.75 },
+      { obj: indoor.catMatGroup, ring: indoor.catMatRing, target: 'catmat', prompt: 'PET CAT ON SMALL MAT', px: 1.02, pz: 1.38, radius: 1.45 },
+      { obj: indoor.fridgeGroup, ring: indoor.fridgeRing, target: 'fridge', prompt: 'OPEN FRIDGE · SNACKS & JUICES', px: -3.95, pz: -1.25, radius: 1.45 },
+      { obj: indoor.stoveGroup, ring: indoor.stoveRing, target: 'stove', prompt: 'BREW WARM CHAI', px: -1.35, pz: -1.35, radius: 1.45 },
+      { obj: indoor.exitGroup, ring: indoor.exitRing, target: 'exit', prompt: 'EXIT TO ROOFTOP', px: -0.35, pz: 2.65, radius: 1.4 },
+    ];
+    let indoorCatHopY = 0;
+    let indoorCatHopVel = 0;
+    let indoorCatBubbleTimer = 0;
+    let indoorHeading = Math.PI;
+    let indoorWalkPhase = 0;
+    let prevInsideHome = Boolean(stateRef.current.insideHome);
+
     // ─── COZY NEIGHBORHOOD HOUSES AROUND THE ROOFTOP (5 scenic background islands) ───
     const neighborSpecs = [
       { x: -10.8, y: -0.7, z: -5.8, rotY: 0.55, w: 3.1, h: 2.5, d: 2.6, wallHex: 0xeed9c4, roofHex: 0xb4533c, hasTree: true, hasLamp: true },
@@ -1502,7 +1536,8 @@ export default function IslandScene({
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0.85 });
-    scene.add(new THREE.Points(starGeo, starMat));
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
 
     // Rain (1 draw call)
     const rainCount = 160;
@@ -1613,6 +1648,15 @@ export default function IslandScene({
 
     const triggerInteract = () => {
       if (!activeNearTarget) return;
+      if (stateRef.current.insideHome) {
+        if (activeNearTarget === 'catmat') {
+          indoorCatHopVel = 0.12;
+          indoorCat.bubble.visible = true;
+          indoorCatBubbleTimer = 2.6;
+        }
+        stateRef.current.onIndoorAction?.(activeNearTarget);
+        return;
+      }
       if (activeNearTarget === 'cat') {
         catHopVel = 0.12;
         kitty.bubble.visible = true;
@@ -1694,6 +1738,21 @@ export default function IslandScene({
         clickNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         clickNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(clickNdc, camera);
+        if (stateRef.current.insideHome) {
+          for (const p of indoorProps) {
+            if (raycaster.intersectObject(p.obj, true).length > 0) {
+              if (p.target === 'catmat') {
+                indoorCatHopVel = 0.12;
+                indoorCat.bubble.visible = true;
+                indoorCatBubbleTimer = 2.6;
+              }
+              stateRef.current.onIndoorAction?.(p.target);
+              break;
+            }
+          }
+          isDragging = false;
+          return;
+        }
         if (raycaster.intersectObject(kitty.cat, true).length > 0) {
           catHopVel = 0.12;
           kitty.bubble.visible = true;
@@ -1782,7 +1841,186 @@ export default function IslandScene({
 
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
-      const { section: curSec, theme: curTheme, rainOn: isRain, lowPower: isLow } = stateRef.current;
+      const {
+        section: curSec,
+        theme: curTheme,
+        rainOn: isRain,
+        lowPower: isLow,
+        insideHome: isInside,
+        isSleeping: sleepingNow,
+      } = stateRef.current;
+
+      // Toggle outdoor rooftop vs real 3D cutaway Home Interior!
+      if (isInside !== prevInsideHome) {
+        prevInsideHome = isInside;
+        targetDragAngle = 0;
+        targetZoom = 1.0;
+        lastNearSent = null;
+        if (isInside) {
+          indoorAdithya.guy.position.set(-0.35, 0.06, 1.85);
+          indoorAdithya.guy.rotation.y = Math.PI;
+          indoorHeading = Math.PI;
+          indoorAdithya.bubble.visible = Boolean(stateRef.current.sleepyReady);
+          if (stateRef.current.sleepyReady) {
+            indoorAdithya.setGreeting('Big bed on the right! 🛏️');
+          }
+        } else {
+          adithya.guy.position.set(-1.52, 0.06, -0.25);
+          adithya.guy.rotation.y = 0;
+          playerHeading = 0;
+        }
+      }
+
+      rooftop.visible = !isInside;
+      neighborHouses.forEach((h) => { h.visible = !isInside; });
+      skyline.visible = !isInside;
+      winLights.visible = !isInside && curTheme !== 'day';
+      moon.visible = !isInside && curTheme !== 'day';
+      sunGroup.visible = !isInside && curTheme === 'day';
+      clouds.forEach((cl) => { cl.group.visible = !isInside && (curTheme === 'day' || curTheme === 'dusk'); });
+      stars.visible = !isInside;
+      indoor.root.visible = isInside;
+
+      if (isInside) {
+        rain.visible = false;
+        const inBg = sleepingNow ? 0x070b18 : curTheme === 'day' ? 0x334155 : 0x13182a;
+        scene.background.lerp(new THREE.Color(inBg), 0.08);
+        scene.fog.density += (0.004 - scene.fog.density) * 0.08;
+        hemi.intensity += ((sleepingNow ? 0.52 : 1.15) - hemi.intensity) * 0.08;
+        keyLight.intensity += ((sleepingNow ? 0.35 : 0.95) - keyLight.intensity) * 0.08;
+        indoor.winGlassMat.color.setHex(curTheme === 'day' && !sleepingNow ? 0x7dd3fc : 0x0f172a);
+        indoor.winOrbMat.color.setHex(curTheme === 'day' && !sleepingNow ? 0xfde047 : 0xfef3c7);
+        indoor.setSleepingVisual(Boolean(sleepingNow));
+        indoorAdithya.guy.visible = !sleepingNow;
+
+        // Movement inside the real 3D Home!
+        let imx = 0;
+        let imz = 0;
+        if (!stateRef.current.modalOpen && !sleepingNow) {
+          if (keys['w'] || keys['arrowup']) imz -= 1;
+          if (keys['s'] || keys['arrowdown']) imz += 1;
+          if (keys['a'] || keys['arrowleft']) imx -= 1;
+          if (keys['d'] || keys['arrowright']) imx += 1;
+          if (touchMoveRef?.current) {
+            imx += touchMoveRef.current.x;
+            imz += touchMoveRef.current.z;
+          }
+        }
+        const iMoving = Math.hypot(imx, imz) > 0.05;
+        if (iMoving) {
+          const len = Math.hypot(imx, imz);
+          const spd = (keys['shift'] ? 4.8 : 3.4) * dt;
+          const cx = indoorAdithya.guy.position.x;
+          const cz = indoorAdithya.guy.position.z;
+          const nx = cx + (imx / len) * spd;
+          const nz = cz + (imz / len) * spd;
+          if (indoor.isInsideWalkable(nx, nz)) {
+            indoorAdithya.guy.position.x = nx;
+            indoorAdithya.guy.position.z = nz;
+          } else if (indoor.isInsideWalkable(nx, cz)) {
+            indoorAdithya.guy.position.x = nx;
+          } else if (indoor.isInsideWalkable(cx, nz)) {
+            indoorAdithya.guy.position.z = nz;
+          }
+          const tAng = Math.atan2(imx, imz);
+          let diff = tAng - indoorHeading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          indoorHeading += diff * 0.18;
+          indoorAdithya.guy.rotation.y = indoorHeading;
+          indoorWalkPhase += dt * 10;
+          indoorAdithya.legPivots[0].rotation.x = Math.sin(indoorWalkPhase) * 0.5;
+          indoorAdithya.legPivots[1].rotation.x = -Math.sin(indoorWalkPhase) * 0.5;
+          indoorAdithya.guy.position.y = 0.06 + Math.abs(Math.sin(indoorWalkPhase)) * 0.07;
+        } else {
+          indoorAdithya.legPivots[0].rotation.x *= 0.8;
+          indoorAdithya.legPivots[1].rotation.x *= 0.8;
+          indoorAdithya.guy.position.y = 0.06;
+        }
+
+        // Steam rising off kettle & cat wagging/curling on small mat!
+        if (!prefersReduced) {
+          indoor.kettleSteam.forEach((sp) => {
+            const p = (t * 0.55 + sp.offset) % 1;
+            sp.mesh.position.set(-1.08 + Math.sin(t * 2.2 + sp.offset * 4) * 0.05, 1.38 + p * 0.65, -2.38);
+            sp.mesh.scale.setScalar(0.45 + p * 0.75);
+            sp.mesh.material.opacity = (1 - p) * 0.42;
+          });
+          if (indoorCatHopY > 0 || indoorCatHopVel !== 0) {
+            indoorCatHopY += indoorCatHopVel;
+            indoorCatHopVel -= 0.012;
+            if (indoorCatHopY <= 0) {
+              indoorCatHopY = 0;
+              indoorCatHopVel = 0;
+            }
+          }
+          if (indoorCatBubbleTimer > 0) {
+            indoorCatBubbleTimer -= dt;
+            if (indoorCatBubbleTimer <= 0) indoorCat.bubble.visible = false;
+          }
+          indoorCat.cat.position.y = (sleepingNow ? 0.05 : 0.09) + indoorCatHopY;
+          indoorCat.cat.scale.set(0.95, sleepingNow ? 0.72 : 0.95, 0.95);
+          indoorCat.tailPivot.rotation.z = Math.sin(t * (sleepingNow ? 1.5 : 3.8)) * (sleepingNow ? 0.1 : 0.28);
+          if (sleepingNow) {
+            indoor.zzzSprite.position.y = 1.85 + Math.sin(t * 2.2) * 0.14;
+          }
+        }
+
+        if (interactRef.current > 0) {
+          interactRef.current = 0;
+          triggerInteract();
+        }
+
+        // Indoor proximity detector -> [E] prompt!
+        let near = null;
+        let best = Infinity;
+        for (const p of indoorProps) {
+          const d = Math.hypot(
+            indoorAdithya.guy.position.x - p.px,
+            indoorAdithya.guy.position.z - p.pz
+          );
+          if (d < p.radius && d < best) {
+            best = d;
+            near = {
+              target: p.target,
+              prompt:
+                p.target === 'bed' && sleepingNow
+                  ? 'WAKE UP · SUNNY DAY'
+                  : p.prompt,
+            };
+          }
+        }
+        activeNearTarget = sleepingNow ? 'bed' : near ? near.target : null;
+        const nearPayload = sleepingNow
+          ? { target: 'bed', prompt: 'WAKE UP · SUNNY DAY' }
+          : near;
+        const keyStr = nearPayload ? `${nearPayload.target}:${sleepingNow}` : '';
+        if (keyStr !== lastNearSent) {
+          lastNearSent = keyStr;
+          stateRef.current.onNearChange?.(nearPayload);
+        }
+
+        indoorProps.forEach((p, i) => {
+          const active = activeNearTarget === p.target;
+          p.ring.material.opacity = active ? 0.95 : 0.45;
+          if (!prefersReduced) {
+            const s = (active ? 1.1 : 1.0) + Math.sin(t * 3 + i) * 0.05;
+            p.ring.scale.set(s, s, 1);
+          }
+        });
+
+        dragAngle += (targetDragAngle - dragAngle) * 0.08;
+        zoomFactor += (targetZoom - zoomFactor) * 0.08;
+        lookGoal.set(0.0, 1.05, -48.2);
+        offset.set(0, 6.2, 10.6).multiplyScalar(zoomFactor);
+        offset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, dragAngle * 0.55);
+        posGoal.copy(lookGoal).add(offset);
+        camera.position.lerp(posGoal, prefersReduced ? 1 : 0.085);
+        currentLook.lerp(lookGoal, prefersReduced ? 1 : 0.085);
+        camera.lookAt(currentLook);
+        renderer.render(scene, camera);
+        return;
+      }
 
       if (curSec !== prevSection) {
         prevSection = curSec;
