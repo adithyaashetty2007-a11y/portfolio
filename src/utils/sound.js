@@ -6,6 +6,7 @@ class RooftopSound {
     this.userMuted = false;
     this.rainNode = null;
     this.rainGain = null;
+    this.meowAudio = null;
   }
 
   toggle(rainWanted = true) {
@@ -117,8 +118,27 @@ class RooftopSound {
     this.beep(scale[step % scale.length], 0.15, 'triangle', 0.06);
   }
 
-  // Realistic cute formant-filtered cat "mee-oww!" — plays on direct cat click unless explicitly muted
+  // Exact real recorded cat meow (CC0 WAV in public/cat-meow.wav); falls back to synth if blocked
   meow() {
+    if (this.userMuted) return;
+    try {
+      if (!this.meowAudio) {
+        this.meowAudio = new Audio('./cat-meow.wav');
+        this.meowAudio.preload = 'auto';
+        this.meowAudio.volume = 0.85;
+      }
+      this.meowAudio.currentTime = 0;
+      const p = this.meowAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => this.meowSynth());
+      }
+      return;
+    } catch {
+      this.meowSynth();
+    }
+  }
+
+  meowSynth() {
     const ctx = this.ensure(true);
     if (!ctx) return;
     const now = ctx.currentTime;
