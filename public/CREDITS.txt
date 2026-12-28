@@ -1,0 +1,5 @@
+Cat meow sound (public/cat-meow.mp3):
+- Derived from "File:Meow.ogg" (repeated twice with a 220ms pause)
+- Original uploader: Dcrosby (English Wikipedia / Wikimedia Commons)
+- Source: https://commons.wikimedia.org/wiki/File:Meow.ogg
+- License: CC BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/)

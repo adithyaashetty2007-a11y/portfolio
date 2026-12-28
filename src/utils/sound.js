@@ -118,12 +118,12 @@ class RooftopSound {
     this.beep(scale[step % scale.length], 0.15, 'triangle', 0.06);
   }
 
-  // Exact real recorded cat meow (CC0 WAV in public/cat-meow.wav); falls back to synth if blocked
+  // Exact real recorded "meow, meow" MP3 (public/cat-meow.mp3); falls back to synth if blocked
   meow() {
     if (this.userMuted) return;
     try {
       if (!this.meowAudio) {
-        this.meowAudio = new Audio('./cat-meow.wav');
+        this.meowAudio = new Audio('./cat-meow.mp3');
         this.meowAudio.preload = 'auto';
         this.meowAudio.volume = 0.85;
       }
