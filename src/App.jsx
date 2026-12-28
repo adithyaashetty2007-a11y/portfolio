@@ -76,7 +76,7 @@ const QUEST_MODULES = [
   { id: 'contact', label: 'Check Mailbox', sub: 'Email, LinkedIn & GitHub', pct: 20 },
 ];
 
-const DEFAULT_SHARE_CAPTION = `I just explored Adithya A Shetty's 2027 Lo-Fi 3D Rooftop portfolio — walk around with WASD, pet the coding cat, collect 6 Dev Gems, and ship the deploy!
+const DEFAULT_SHARE_CAPTION = `I just explored Adithya A Shetty's interactive 3D Rooftop portfolio — walk around with WASD, visit Friend's Home, shop at 24/7 Mart & Fetch Box, pet the coding cat, and collect 6 Dev Gems!
 
 Check it out: https://adithyaashetty2007-a11y.github.io/portfolio/`;
 
@@ -1026,7 +1026,7 @@ export default function App() {
         {showIntroHero && (
           <section className="home-hero">
             <p className="hero-eyebrow">
-              2027 ROOFTOP &middot; CSE &rsquo;29 &middot; GDG SJEC &middot; NUCLEUS
+              ROOFTOP &middot; CSE &rsquo;29 &middot; GDG SJEC &middot; NUCLEUS
             </p>
             <h1 className="hero-title">
               Adithya
@@ -1068,7 +1068,7 @@ export default function App() {
 
             <div className="holiday-note" role="note">
               <span className="note-pin" aria-hidden="true" />
-              <span className="note-stamp">2027 &middot; LO-FI BUILD NOTE</span>
+              <span className="note-stamp">LO-FI BUILD NOTE</span>
               <p className="note-text">
                 &ldquo;A small 3D rooftop portfolio I tried for fun during the holidays &mdash;
                 built to run smoothly on normal laptops.&rdquo;
@@ -1678,7 +1678,7 @@ export default function App() {
               </button>
             </div>
 
-            <h2 className="ending-title">DEPLOY SHIPPED! 2027</h2>
+            <h2 className="ending-title">DEPLOY SHIPPED!</h2>
             <p className="modal-desc">
               Fireworks are lighting up the rooftop — thanks for exploring every station of
               Adithya&rsquo;s late-night portfolio.

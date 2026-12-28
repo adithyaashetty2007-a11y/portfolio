@@ -1162,29 +1162,18 @@ export default function IslandScene({
       shack.add(a);
     }
 
-    // Two cleanly separated roof signs: "MY HOME" (left) and "2027" (right) — zero overlap!
-    const myHomeTex = makeSignTexture('MY HOME', '#1e1b2e', '#fde68a', '#c084fc', 420, 140, 62);
+    // Clean centered roof sign: "MY HOME"
+    const myHomeTex = makeSignTexture('MY HOME', '#1e1b2e', '#fde68a', '#c084fc', 480, 140, 68);
     const myHomeSign = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 0.62, 0.14),
+      new THREE.BoxGeometry(2.35, 0.68, 0.14),
       new THREE.MeshBasicMaterial({ map: myHomeTex })
     );
-    myHomeSign.position.set(-1.55, 3.55, 0.45);
-    const mhPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), lambert(0x475569));
-    mhPoleL.position.set(-2.15, 3.15, 0.45);
+    myHomeSign.position.set(0.0, 3.58, 0.35);
+    const mhPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), lambert(0x475569));
+    mhPoleL.position.set(-0.85, 3.16, 0.35);
     const mhPoleR = mhPoleL.clone();
-    mhPoleR.position.x = -0.95;
-
-    const neonTex = makeSignTexture('2027', '#111827', '#fef08a', '#38bdf8', 512, 160, 96);
-    const neonSign = new THREE.Mesh(
-      new THREE.BoxGeometry(2.15, 0.72, 0.14),
-      new THREE.MeshBasicMaterial({ map: neonTex })
-    );
-    neonSign.position.set(1.05, 3.55, 0.2);
-    const signPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), lambert(0x475569));
-    signPoleL.position.set(0.35, 3.15, 0.2);
-    const signPoleR = signPoleL.clone();
-    signPoleR.position.x = 1.75;
-    shack.add(myHomeSign, mhPoleL, mhPoleR, neonSign, signPoleL, signPoleR);
+    mhPoleR.position.x = 0.85;
+    shack.add(myHomeSign, mhPoleL, mhPoleR);
 
     const shackLight = new THREE.PointLight(0xffb86b, 2.2, 12, 1.5);
     shackLight.position.set(0, 2.1, 2.2);
@@ -1350,7 +1339,7 @@ export default function IslandScene({
     // ─── ROOFTOP CUSTOMERS (2 cozy visitors browsing the kiosk/patio) ───
     const rooftopCustomers = [
       {
-        actor: createVisitor({ shirtHex: 0xf472b6, hairHex: 0x2a1f24, msg: 'Cool 2027 setup! ☕', prop: 'cup' }),
+        actor: createVisitor({ shirtHex: 0xf472b6, hairHex: 0x2a1f24, msg: 'Cool rooftop setup! ☕', prop: 'cup' }),
         a: [2.15, 2.85],
         b: [1.95, 1.05],
         speed: 0.24,
