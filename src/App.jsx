@@ -19,6 +19,7 @@ import {
   Gamepad2,
   Github,
   Heart,
+  HelpCircle,
   Linkedin,
   ListChecks,
   Mail,
@@ -28,6 +29,7 @@ import {
   ShoppingBag,
   Sparkles,
   Sun,
+  Sunrise,
   Volume2,
   VolumeX,
   X,
@@ -38,6 +40,7 @@ import ProjectModal from './components/ProjectModal.jsx';
 import {
   BagModal,
   FetchBoxModal,
+  HowToPlayModal,
   NeighborHomeModal,
   SupermarketModal,
 } from './components/WorldModals.jsx';
@@ -125,8 +128,8 @@ export default function App() {
 
   const [section, setSection] = useState('home');
   const [playMode, setPlayMode] = useState(false);
-  const [theme, setTheme] = useState('night');
-  const [rainOn, setRainOn] = useState(true);
+  const [theme, setTheme] = useState('day');
+  const [rainOn, setRainOn] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
   const [lowPower, setLowPower] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
@@ -143,7 +146,7 @@ export default function App() {
   const [questOpen, setQuestOpen] = useState(false);
   const [showSimpleView, setShowSimpleView] = useState(false);
   const [endingOpen, setEndingOpen] = useState(false);
-  const [activePlace, setActivePlace] = useState(null); // 'neighbor' | 'market' | 'fetchbox' | 'bag' | null
+  const [activePlace, setActivePlace] = useState(null); // 'neighbor' | 'market' | 'fetchbox' | 'bag' | 'help' | null
   const [knockTrigger, setKnockTrigger] = useState(0);
   const [teleportTarget, setTeleportTarget] = useState({ target: 'home', seq: 0 });
   const [shareCaption, setShareCaption] = useState(DEFAULT_SHARE_CAPTION);
@@ -451,6 +454,8 @@ export default function App() {
       }
       if (!anyModalOpen && e.key.toLowerCase() === 'q') {
         setQuestOpen((v) => !v);
+      } else if (!anyModalOpen && (e.key === '?' || e.key.toLowerCase() === 'h')) {
+        setActivePlace('help');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -487,7 +492,7 @@ export default function App() {
   const showIntroHero = section === 'home' && !playMode;
 
   return (
-    <div className={`app-shell ${theme === 'dusk' ? 'dusk' : ''} ${playMode ? 'play-mode' : ''}`}>
+    <div className={`app-shell theme-${theme} ${theme === 'dusk' ? 'dusk' : ''} ${theme === 'day' ? 'day' : ''} ${playMode ? 'play-mode' : ''}`}>
       {!webglFallback && (
         <IslandScene
           section={section}
@@ -626,6 +631,15 @@ export default function App() {
       <div className="top-controls" aria-label="Quick controls and links">
         <button
           type="button"
+          className="top-icon-btn"
+          aria-label="How to Play"
+          title="How to Play (H or ?)"
+          onClick={() => setActivePlace('help')}
+        >
+          <HelpCircle size={15} />
+        </button>
+        <button
+          type="button"
           className={`top-icon-btn ${soundOn ? 'active' : ''}`}
           title={soundOn ? 'Mute Audio' : 'Enable Lo-Fi Audio (Muted by default)'}
           aria-label={soundOn ? 'Mute audio' : 'Unmute audio'}
@@ -636,7 +650,7 @@ export default function App() {
         <button
           type="button"
           className={`top-icon-btn ${rainOn ? 'active' : ''}`}
-          title={rainOn ? 'Stop Rain' : 'Start Lo-Fi Rain'}
+          title={rainOn ? 'Stop Rain' : 'Start Rain'}
           aria-label={rainOn ? 'Stop rain' : 'Start rain'}
           onClick={handleToggleRain}
         >
@@ -645,11 +659,33 @@ export default function App() {
         <button
           type="button"
           className="top-icon-btn"
-          aria-label={`Switch to ${theme === 'night' ? 'dusk' : 'night'}`}
-          onClick={() => setTheme((t) => (t === 'night' ? 'dusk' : 'night'))}
-          title={theme === 'night' ? 'Soft Dusk' : 'Late Night'}
+          aria-label={`Switch sky theme (current: ${theme})`}
+          onClick={() => {
+            setTheme((t) => {
+              const next = t === 'day' ? 'dusk' : t === 'dusk' ? 'night' : 'day';
+              if (next === 'day') {
+                setRainOn(false);
+                sound.setRain(false);
+              }
+              showToast(
+                next === 'day'
+                  ? 'SUNNY DAY MODE ☀️'
+                  : next === 'dusk'
+                  ? 'GOLDEN DUSK MODE 🌅'
+                  : 'LATE NIGHT MODE 🌙'
+              );
+              return next;
+            });
+          }}
+          title={
+            theme === 'day'
+              ? 'Sunny Day (click for Dusk)'
+              : theme === 'dusk'
+              ? 'Golden Dusk (click for Night)'
+              : 'Late Night (click for Sunny Day)'
+          }
         >
-          {theme === 'night' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'day' ? <Sun size={15} /> : theme === 'dusk' ? <Sunrise size={15} /> : <Moon size={15} />}
         </button>
         <button
           type="button"
@@ -820,9 +856,16 @@ export default function App() {
               <button
                 type="button"
                 className="hero-btn-secondary"
+                onClick={() => setActivePlace('help')}
+              >
+                <HelpCircle size={15} /> How to Play
+              </button>
+              <button
+                type="button"
+                className="hero-btn-secondary"
                 onClick={() => setShowSimpleView(true)}
               >
-                <FileText size={15} /> Skip Game · Portfolio
+                <FileText size={15} /> Simple Portfolio
               </button>
             </div>
 
@@ -1231,6 +1274,11 @@ export default function App() {
         inventory={inventory}
         onConsume={handleConsumeItem}
         onOpenPlace={(p) => handleWorldInteract(p)}
+      />
+
+      <HowToPlayModal
+        open={activePlace === 'help'}
+        onClose={() => setActivePlace(null)}
       />
 
       {selectedCert && (

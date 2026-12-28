@@ -780,10 +780,12 @@ export default function IslandScene({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     const scene = new THREE.Scene();
+    const skyDay = new THREE.Color(0x7dd3fc);
     const skyNight = new THREE.Color(0x11172b);
     const skyDusk = new THREE.Color(0x4b2f52);
-    scene.background = skyNight.clone();
-    scene.fog = new THREE.FogExp2(0x11172b, 0.017);
+    const initSky = stateRef.current.theme === 'day' ? skyDay : stateRef.current.theme === 'dusk' ? skyDusk : skyNight;
+    scene.background = initSky.clone();
+    scene.fog = new THREE.FogExp2(initSky.getHex(), stateRef.current.theme === 'day' ? 0.011 : 0.017);
 
     const camera = new THREE.PerspectiveCamera(
       43,
@@ -1390,10 +1392,12 @@ export default function IslandScene({
 
     // ─── DISTANT CITY SKYLINE (1 InstancedMesh draw call!) ───
     const bldgCount = 34;
-    const skyline = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert(0x182036), bldgCount);
+    const skylineMat = lambert(0x182036);
+    const skyline = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), skylineMat, bldgCount);
+    const winLightsMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
     const winLights = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.45, 0.35, 0.08),
-      new THREE.MeshBasicMaterial({ color: 0xfde68a }),
+      winLightsMat,
       bldgCount * 3
     );
     const dummy = new THREE.Object3D();
@@ -1419,10 +1423,51 @@ export default function IslandScene({
     }
     scene.add(skyline, winLights);
 
-    // Moon & stars
+    // Moon (Night/Dusk) & Sun + drifting low-poly clouds (Sunny Day!)
     const moon = new THREE.Mesh(new THREE.SphereGeometry(2.2, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
     moon.position.set(14, 15, -30);
     scene.add(moon);
+
+    const sunGroup = new THREE.Group();
+    const sunCore = new THREE.Mesh(
+      new THREE.SphereGeometry(2.7, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfde047 })
+    );
+    const sunHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(4.4, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+    );
+    sunHalo.position.z = -0.3;
+    sunGroup.add(sunCore, sunHalo);
+    sunGroup.position.set(16, 16, -32);
+    scene.add(sunGroup);
+
+    const clouds = [];
+    const cloudMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, flatShading: true });
+    [
+      [-18, 12.5, -24, 1.3],
+      [-4, 14.5, -28, 1.5],
+      [10, 12.0, -22, 1.15],
+      [22, 13.5, -18, 1.25],
+      [-24, 11.0, -10, 1.05],
+      [4, 13.0, -18, 0.95],
+    ].forEach(([cx, cy, cz, sc], idx) => {
+      const cl = new THREE.Group();
+      [
+        [0, 0, 0, 1.25],
+        [-1.05, -0.22, 0.1, 0.95],
+        [1.1, -0.18, -0.1, 1.0],
+        [0.35, 0.48, 0, 0.85],
+      ].forEach(([px, py, pz, r]) => {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), cloudMat);
+        puff.position.set(px, py, pz);
+        cl.add(puff);
+      });
+      cl.scale.setScalar(sc);
+      cl.position.set(cx, cy, cz);
+      scene.add(cl);
+      clouds.push({ group: cl, baseX: cx, baseY: cy, speed: 0.16 + idx * 0.03, phase: idx * 1.4 });
+    });
 
     const starCount = 110;
     const starPos = new Float32Array(starCount * 3);
@@ -1782,14 +1827,35 @@ export default function IslandScene({
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, adaptiveCap));
       }
 
-      // Night vs Dusk (brighter key light so rooftop stays super legible!)
+      // Sunny Day vs Dusk vs Night lighting
+      const isDay = curTheme === 'day';
       const isDusk = curTheme === 'dusk';
-      const targetSky = isDusk ? skyDusk : skyNight;
-      scene.background.lerp(targetSky, 0.05);
-      scene.fog.color.lerp(targetSky, 0.05);
-      hemi.intensity += ((isDusk ? 1.25 : 1.15) - hemi.intensity) * 0.05;
-      keyLight.color.lerp(new THREE.Color(isDusk ? 0xfda4af : 0xfef08a), 0.05);
-      starMat.opacity += ((isDusk ? 0.35 : 0.85) - starMat.opacity) * 0.05;
+      const targetSky = isDay ? skyDay : isDusk ? skyDusk : skyNight;
+      scene.background.lerp(targetSky, 0.06);
+      scene.fog.color.lerp(targetSky, 0.06);
+      scene.fog.density += ((isDay ? 0.01 : 0.017) - scene.fog.density) * 0.06;
+
+      hemi.color.lerp(new THREE.Color(isDay ? 0xffffff : isDusk ? 0xfde2e4 : 0xc7d2fe), 0.06);
+      hemi.groundColor.lerp(new THREE.Color(isDay ? 0xcbd5e1 : 0x303652), 0.06);
+      hemi.intensity += ((isDay ? 1.55 : isDusk ? 1.25 : 1.15) - hemi.intensity) * 0.06;
+      keyLight.color.lerp(new THREE.Color(isDay ? 0xfffbeb : isDusk ? 0xfda4af : 0xfef08a), 0.06);
+      keyLight.intensity += ((isDay ? 1.45 : isDusk ? 1.15 : 1.05) - keyLight.intensity) * 0.06;
+      starMat.opacity += ((isDay ? 0.0 : isDusk ? 0.35 : 0.85) - starMat.opacity) * 0.06;
+
+      skylineMat.color.lerp(new THREE.Color(isDay ? 0x64748b : isDusk ? 0x3b2d4a : 0x182036), 0.06);
+      winLights.visible = !isDay;
+      moon.visible = !isDay;
+      sunGroup.visible = isDay;
+      if (isDay) {
+        sunHalo.lookAt(camera.position);
+      }
+      clouds.forEach((cl) => {
+        cl.group.visible = isDay || isDusk;
+        if (!prefersReduced && cl.group.visible) {
+          cl.group.position.x = cl.baseX + Math.sin(t * cl.speed + cl.phase) * 2.4;
+          cl.group.position.y = cl.baseY + Math.cos(t * 0.35 + cl.phase) * 0.25;
+        }
+      });
 
       // Rain
       rain.visible = isRain && !prefersReduced;

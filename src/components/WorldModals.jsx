@@ -5,6 +5,7 @@ import {
   CupSoda,
   DoorOpen,
   Gamepad2,
+  HelpCircle,
   Package,
   ShoppingBag,
   Sparkles,
@@ -444,6 +445,80 @@ export function BagModal({ open, onClose, coins, energy, inventory, onConsume, o
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+export function HowToPlayModal({ open, onClose }) {
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="How to Play" onClick={onClose}>
+      <div className="modal-panel world-modal help-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-topbar">
+          <span className="panel-eyebrow">QUICK GUIDE &middot; CONTROLS &amp; WORLD</span>
+          <button type="button" className="top-icon-btn" onClick={onClose} aria-label="Close guide">
+            <X size={16} />
+          </button>
+        </div>
+
+        <h2 className="modal-title">
+          <HelpCircle size={22} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 8, color: '#38bdf8' }} />
+          How to Play
+        </h2>
+        <p className="panel-sub">
+          Explore the rooftop, visit your neighbor, grab snacks &amp; juices, or click{' '}
+          <strong>Simple Portfolio</strong> anytime for the clean single-page view.
+        </p>
+
+        <div className="help-grid">
+          <div className="help-card">
+            <strong>Controls</strong>
+            <ul>
+              <li><span className="kbd">WASD</span> / Arrows — Walk (hold <span className="kbd">Shift</span> to run)</li>
+              <li><span className="kbd">Space</span> — Jump (or touch D-pad on mobile)</li>
+              <li><span className="kbd">E</span> or click — Open props, knock door &amp; shop</li>
+              <li><span className="kbd">Q</span> — Open Quest Log &amp; quick-jump menu</li>
+              <li>Drag mouse to rotate &middot; Scroll to zoom</li>
+            </ul>
+          </div>
+
+          <div className="help-card">
+            <strong>Portfolio Quests (0% → 100%)</strong>
+            <ul>
+              <li>Visit all <strong>5 rooftop stations</strong> (Laptop, Crate, Trophy, Bookshelf, Mailbox)</li>
+              <li>Red diamond = unvisited, Green = unlocked (+20%, +10 coins)</li>
+              <li>Collect <strong>6 Dev Gems</strong> (+20 coins each) &amp; click the <strong>cat</strong> 3×</li>
+              <li>Hit <strong>100%</strong> for rooftop fireworks &amp; ending card</li>
+            </ul>
+          </div>
+
+          <div className="help-card">
+            <strong>West Bridge → Friend&rsquo;s Home</strong>
+            <ul>
+              <li>Cross left or jump via <strong>LOG [Q]</strong></li>
+              <li>Knock door → Play <strong>PlayStation</strong> (+15 coins/round)</li>
+              <li>Watch <strong>TV</strong> (3 channels) &amp; grab <strong>Lunch / Dinner</strong> (100% Energy)</li>
+            </ul>
+          </div>
+
+          <div className="help-card">
+            <strong>East Bridge → Mart &amp; Fetch Box</strong>
+            <ul>
+              <li><strong>24/7 MART:</strong> Buy Lays &amp; chocolates with coins</li>
+              <li><strong>FETCH BOX:</strong> Buy chilled juices &amp; milkshake</li>
+              <li>Open <strong>BAG</strong> anytime to eat/drink &amp; refill Energy</li>
+              <li>Click the <strong>Sun/Moon</strong> button to switch Day, Dusk &amp; Night</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="modal-actions">
+          <button type="button" className="contact-pill primary" onClick={onClose}>
+            Got it — Let&rsquo;s Play!
+          </button>
+        </div>
       </div>
     </div>
   );
