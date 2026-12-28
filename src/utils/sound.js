@@ -170,6 +170,23 @@ class RooftopSound {
     this.beep(420, 0.07, 'sine', 0.045);
     setTimeout(() => this.beep(560, 0.09, 'sine', 0.05), 90);
   }
+
+  doorOpen() {
+    this.beep(240, 0.09, 'triangle', 0.045);
+    setTimeout(() => this.beep(310, 0.14, 'sine', 0.038), 90);
+  }
+
+  yawn() {
+    [392, 349.23, 293.66].forEach((f, i) => {
+      setTimeout(() => this.beep(f, 0.24, 'sine', 0.045), i * 160);
+    });
+  }
+
+  lullaby() {
+    [523.25, 493.88, 392.0, 329.63, 261.63].forEach((f, i) => {
+      setTimeout(() => this.beep(f, 0.34, 'sine', 0.045), i * 180);
+    });
+  }
 }
 
 export const sound = new RooftopSound();

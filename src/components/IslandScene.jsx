@@ -663,6 +663,7 @@ export default function IslandScene({
   onFallback,
   onPropClick,
   onWorldInteract,
+  onZoneChange,
   onNearChange,
   onGemCollect,
   onAllGems,
@@ -671,6 +672,9 @@ export default function IslandScene({
   onJump,
   onFirework,
   onAvatarClick,
+  sleepyReady = false,
+  sleepyTrigger = 0,
+  wakeTrigger = 0,
   interactTrigger,
   knockTrigger,
   teleportTarget,
@@ -689,8 +693,10 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
+    sleepyReady,
     onPropClick,
     onWorldInteract,
+    onZoneChange,
     onNearChange,
     onGemCollect,
     onAllGems,
@@ -709,8 +715,10 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
+    sleepyReady,
     onPropClick,
     onWorldInteract,
+    onZoneChange,
     onNearChange,
     onGemCollect,
     onAllGems,
@@ -722,6 +730,8 @@ export default function IslandScene({
   };
   const interactRef = useRef(0);
   const knockRef = useRef(0);
+  const sleepyRef = useRef(0);
+  const wakeRef = useRef(0);
   const teleportRef = useRef(null);
   const jumpRef = useRef(0);
   const resetGemsRef = useRef(0);
@@ -737,6 +747,14 @@ export default function IslandScene({
   useEffect(() => {
     if (knockTrigger > 0) knockRef.current = 1;
   }, [knockTrigger]);
+
+  useEffect(() => {
+    if (sleepyTrigger > 0) sleepyRef.current = 1;
+  }, [sleepyTrigger]);
+
+  useEffect(() => {
+    if (wakeTrigger > 0) wakeRef.current = 1;
+  }, [wakeTrigger]);
 
   useEffect(() => {
     if (teleportTarget?.seq > 0) teleportRef.current = teleportTarget.target;
@@ -1109,9 +1127,11 @@ export default function IslandScene({
     doorKnob.position.set(0.86, -0.04, 0.07);
     doorPivot.add(doorLeaf, doorGlass, doorKnob);
 
-    // Welcome mat right outside the door
+    // Welcome mat right outside the door + glowing home entry ring
     const matMesh = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.04, 0.64), lambert(0xb45309));
     matMesh.position.set(-1.72, 0.04, 1.72);
+    const myHomeRing = addGlowRing(rooftop, 0.72, 0xc084fc, 0.08);
+    myHomeRing.position.set(-1.52, 0.08, -0.58);
 
     const roof = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.24, 3.4), lambert(0x23293a));
     roof.position.set(0, 2.95, 0.2);
@@ -1254,11 +1274,12 @@ export default function IslandScene({
     rooftop.add(contactObj);
 
     const interactiveProps = [
-      { obj: deskGroup, ring: projRing, target: 'projects', prompt: 'OPEN LAPTOP · PROJECTS', color: 0x38bdf8, radius: 2.35, kind: 'section' },
+      { obj: deskGroup, ring: projRing, target: 'projects', prompt: 'OPEN LAPTOP · PROJECTS', color: 0x38bdf8, radius: 2.05, kind: 'section' },
       { obj: skillsObj, ring: skillsRing, target: 'skills', prompt: 'OPEN CRATE · SKILLS', color: 0x22c55e, radius: 1.9, kind: 'section' },
       { obj: journeyObj, ring: journeyRing, target: 'journey', prompt: 'INSPECT TROPHY · JOURNEY', color: 0xf59e0b, radius: 1.9, kind: 'section' },
       { obj: certsObj, ring: certsRing, target: 'certs', prompt: 'READ SHELF · CERTS', color: 0x38bdf8, radius: 1.9, kind: 'section' },
       { obj: contactObj, ring: contactRing, target: 'contact', prompt: 'CHECK MAILBOX · CONTACT', color: 0xfb7185, radius: 1.85, kind: 'section' },
+      { obj: doorPivot, ring: myHomeRing, target: 'myhome', prompt: 'OPEN DOOR · GO INSIDE HOME', color: 0xc084fc, radius: 1.35, kind: 'world', px: -1.52, pz: -0.58 },
       { obj: neighborHomeGroup, ring: nhRing, target: 'neighbor', prompt: "KNOCK DOOR · FRIEND'S HOME", color: 0xfbbf24, radius: 1.85, kind: 'world', px: -10.55, pz: 2.25 },
       { obj: marketGroup, ring: marketRing, target: 'market', prompt: 'SHOP · 24/7 SUPERMARKET', color: 0xfb923c, radius: 1.75, kind: 'world', px: 10.8, pz: 2.2 },
       { obj: fetchBoxGroup, ring: fetchRing, target: 'fetchbox', prompt: 'BUY JUICES · FETCH BOX', color: 0x38bdf8, radius: 1.55, kind: 'world', px: 9.75, pz: 0.72 },
@@ -1574,6 +1595,8 @@ export default function IslandScene({
     let activeNearTarget = null;
     let lastNearSent = null;
     let neighborDoorTimer = 0;
+    let myHomeDoorTimer = 0;
+    let lastZoneSent = 'home';
 
     const activateProp = (match) => {
       const tx = match.px ?? match.obj.position.x;
@@ -1581,6 +1604,7 @@ export default function IslandScene({
       triggerBurst(tx, 1.0, tz, match.color);
       if (match.kind === 'world') {
         if (match.target === 'neighbor') neighborDoorTimer = 2.8;
+        if (match.target === 'myhome') myHomeDoorTimer = 2.2;
         stateRef.current.onWorldInteract?.(match.target, match.prompt);
       } else {
         stateRef.current.onPropClick?.(match.target, match.prompt);
@@ -1677,8 +1701,9 @@ export default function IslandScene({
           triggerBurst(0.95, 1.3, -0.1, 0xf472b6);
           stateRef.current.onCatPet?.();
         } else if (raycaster.intersectObject(doorPivot, true).length > 0) {
-          triggerIntroReplay();
-          stateRef.current.onAvatarClick?.();
+          myHomeDoorTimer = 2.2;
+          triggerBurst(-1.52, 1.0, -0.58, 0xc084fc);
+          stateRef.current.onWorldInteract?.('myhome', 'OPEN DOOR · GO INSIDE HOME');
         } else if (raycaster.intersectObject(adithya.guy, true).length > 0) {
           adithya.cycleGreeting();
           adithya.bubble.visible = true;
@@ -1774,6 +1799,20 @@ export default function IslandScene({
         neighborDoorTimer = 2.8;
         triggerBurst(-10.55, 1.1, 2.25, 0xfbbf24);
       }
+      if (sleepyRef.current > 0) {
+        sleepyRef.current = 0;
+        adithya.setGreeting('Getting sleepy... bed time! 😴');
+        adithya.bubble.visible = true;
+        myHomeDoorTimer = 1.6;
+        triggerBurst(-1.52, 1.15, -0.58, 0xc084fc);
+      }
+      if (wakeRef.current > 0) {
+        wakeRef.current = 0;
+        adithya.setGreeting('Good morning! Sunny day! ☀️');
+        adithya.bubble.visible = true;
+        if (hopY === 0) hopVel = 0.16;
+        triggerBurst(adithya.guy.position.x, 1.35, adithya.guy.position.z, 0xfde047);
+      }
       if (teleportRef.current) {
         const dest = teleportRef.current;
         teleportRef.current = null;
@@ -1789,6 +1828,10 @@ export default function IslandScene({
         } else if (dest === 'fetchbox') {
           adithya.guy.position.set(9.75, 0.06, 0.92);
           adithya.guy.rotation.y = Math.PI;
+        } else if (dest === 'myhome') {
+          adithya.guy.position.set(-1.52, 0.06, -0.35);
+          adithya.guy.rotation.y = Math.PI;
+          myHomeDoorTimer = 2.2;
         } else {
           adithya.guy.position.set(-1.45, 0.06, 2.05);
           adithya.guy.rotation.y = 0;
@@ -1908,7 +1951,9 @@ export default function IslandScene({
           }
         }
       } else {
-        doorPivot.rotation.y += (0 - doorPivot.rotation.y) * Math.min(1, dt * 5.0);
+        const homeDoorTarget = myHomeDoorTimer > 0 ? -1.18 : 0;
+        if (myHomeDoorTimer > 0) myHomeDoorTimer -= dt;
+        doorPivot.rotation.y += (homeDoorTarget - doorPivot.rotation.y) * Math.min(1, dt * 6.0);
         if (!greetHintSwapped) {
           hintSwapTimer -= dt;
           if (hintSwapTimer <= 0) {
@@ -2037,6 +2082,14 @@ export default function IslandScene({
         }
       });
 
+      // Report current island zone so App triggers automatic Night Shift on returning home!
+      const pxNow = adithya.guy.position.x;
+      const curZone = pxNow < -5.2 ? 'west' : pxNow > 5.2 ? 'east' : 'home';
+      if (curZone !== lastZoneSent) {
+        lastZoneSent = curZone;
+        stateRef.current.onZoneChange?.(curZone);
+      }
+
       // Proximity station detector -> [E] Interact prompt!
       let nearest = null;
       let bestDist = Infinity;
@@ -2046,8 +2099,20 @@ export default function IslandScene({
         const d = Math.hypot(adithya.guy.position.x - tx, adithya.guy.position.z - tz);
         if (d < p.radius && d < bestDist) {
           bestDist = d;
-          nearest = { target: p.target, prompt: p.prompt };
+          nearest = {
+            target: p.target,
+            prompt:
+              p.target === 'myhome' && stateRef.current.sleepyReady
+                ? '😴 OPEN DOOR · GO TO SLEEP INSIDE'
+                : p.prompt,
+          };
         }
+      }
+      if (stateRef.current.sleepyReady) {
+        myHomeRing.material.opacity = 0.72 + Math.sin(t * 5.0) * 0.25;
+        myHomeRing.material.color.setHex(0xfde047);
+      } else {
+        myHomeRing.material.color.setHex(0xc084fc);
       }
       // Smoothly swing Neighbor's Front Door on knock!
       if (neighborDoorTimer > 0) {

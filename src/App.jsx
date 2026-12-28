@@ -40,6 +40,7 @@ import ProjectModal from './components/ProjectModal.jsx';
 import {
   BagModal,
   FetchBoxModal,
+  HomeInteriorModal,
   HowToPlayModal,
   NeighborHomeModal,
   SupermarketModal,
@@ -91,6 +92,10 @@ function loadSave() {
     energy: 80,
     psBestScore: 0,
     inventory: {},
+    boughtAtStore: false,
+    visitedFriend: false,
+    nightShiftDone: false,
+    sleptInBed: false,
   };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -117,6 +122,10 @@ function loadSave() {
       energy,
       psBestScore,
       inventory,
+      boughtAtStore: Boolean(parsed.boughtAtStore),
+      visitedFriend: Boolean(parsed.visitedFriend),
+      nightShiftDone: Boolean(parsed.nightShiftDone),
+      sleptInBed: Boolean(parsed.sleptInBed),
     };
   } catch {
     return defaults;
@@ -142,11 +151,18 @@ export default function App() {
   const [energy, setEnergy] = useState(initialSave.energy);
   const [psBestScore, setPsBestScore] = useState(initialSave.psBestScore);
   const [inventory, setInventory] = useState(initialSave.inventory);
+  const [boughtAtStore, setBoughtAtStore] = useState(initialSave.boughtAtStore);
+  const [visitedFriend, setVisitedFriend] = useState(initialSave.visitedFriend);
+  const [nightShiftDone, setNightShiftDone] = useState(initialSave.nightShiftDone);
+  const [sleptInBed, setSleptInBed] = useState(initialSave.sleptInBed);
+  const [currentZone, setCurrentZone] = useState('home');
+  const [sleepyTrigger, setSleepyTrigger] = useState(0);
+  const [wakeTrigger, setWakeTrigger] = useState(0);
 
   const [questOpen, setQuestOpen] = useState(false);
   const [showSimpleView, setShowSimpleView] = useState(false);
   const [endingOpen, setEndingOpen] = useState(false);
-  const [activePlace, setActivePlace] = useState(null); // 'neighbor' | 'market' | 'fetchbox' | 'bag' | 'help' | null
+  const [activePlace, setActivePlace] = useState(null); // 'neighbor' | 'market' | 'fetchbox' | 'bag' | 'help' | 'myhome' | null
   const [knockTrigger, setKnockTrigger] = useState(0);
   const [teleportTarget, setTeleportTarget] = useState({ target: 'home', seq: 0 });
   const [shareCaption, setShareCaption] = useState(DEFAULT_SHARE_CAPTION);
@@ -168,6 +184,7 @@ export default function App() {
 
   const buildPct = Math.min(100, completedModules.length * 20);
   const allModulesDone = completedModules.length >= QUEST_MODULES.length;
+  const sleepyReady = allModulesDone && boughtAtStore && visitedFriend && !sleptInBed;
   const gemsCount = collectedGems.length;
   const bagCount = Object.values(inventory).reduce((sum, n) => sum + (Number(n) || 0), 0);
   const anyModalOpen = Boolean(selectedProject || selectedCert || showSimpleView || endingOpen || activePlace);
@@ -185,12 +202,29 @@ export default function App() {
           energy,
           psBestScore,
           inventory,
+          boughtAtStore,
+          visitedFriend,
+          nightShiftDone,
+          sleptInBed,
         })
       );
     } catch {
       // ignore quota / privacy-mode errors
     }
-  }, [completedModules, collectedGems, catPets, endingSeen, coins, energy, psBestScore, inventory]);
+  }, [
+    completedModules,
+    collectedGems,
+    catPets,
+    endingSeen,
+    coins,
+    energy,
+    psBestScore,
+    inventory,
+    boughtAtStore,
+    visitedFriend,
+    nightShiftDone,
+    sleptInBed,
+  ]);
 
   const showToast = useCallback((msg, duration = 2400) => {
     setToast(msg);
@@ -296,6 +330,7 @@ export default function App() {
     (target) => {
       setQuestOpen(false);
       if (target === 'neighbor') {
+        setVisitedFriend(true);
         sound.knock();
         setKnockTrigger((k) => k + 1);
         showToast("KNOCK KNOCK! FRIEND'S HOME OPENED 🚪");
@@ -305,11 +340,36 @@ export default function App() {
       } else if (target === 'fetchbox') {
         sound.beep(660, 0.07, 'sine', 0.045);
         showToast('FETCH BOX · PICK A CHILLED JUICE 🧃');
+      } else if (target === 'myhome') {
+        sound.doorOpen();
+        showToast(
+          sleepyReady
+            ? 'OPENING DOOR · BEDTIME INSIDE 😴'
+            : 'WELCOME INSIDE MY HOME 🏠'
+        );
       }
       setActivePlace(target);
     },
-    [showToast]
+    [showToast, sleepyReady]
   );
+
+  // Automatic Night Shift + Sleepy yawn once Portfolio + Mart purchase + Friend's Home are all done and player is back home!
+  useEffect(() => {
+    if (
+      sleepyReady &&
+      !nightShiftDone &&
+      currentZone === 'home' &&
+      section === 'home' &&
+      !anyModalOpen
+    ) {
+      setNightShiftDone(true);
+      setTheme('night');
+      setEnergy((e) => Math.min(e, 28));
+      setSleepyTrigger((k) => k + 1);
+      sound.yawn();
+      showToast('NIGHT SHIFT 🌙 Feeling sleepy — open your door to go inside!', 4200);
+    }
+  }, [sleepyReady, nightShiftDone, currentZone, section, anyModalOpen, showToast]);
 
   const handleBuyItem = useCallback(
     (item, source) => {
@@ -317,6 +377,7 @@ export default function App() {
         showToast('Not enough coins! Find gems or play PS.');
         return;
       }
+      setBoughtAtStore(true);
       setCoins((c) => c - item.price);
       setInventory((prev) => ({ ...prev, [item.id]: (prev[item.id] || 0) + 1 }));
       if (source === 'fetchbox') {
@@ -329,6 +390,25 @@ export default function App() {
     },
     [coins, showToast]
   );
+
+  const handleSleepInBed = useCallback(() => {
+    setSleptInBed(true);
+    setEnergy(100);
+    setTheme('night');
+    sound.lullaby();
+    showToast('GOODNIGHT! Sleeping in the big bed · Cat on mat 🌙', 3800);
+  }, [showToast]);
+
+  const handleWakeSunny = useCallback(() => {
+    setActivePlace(null);
+    setTheme('day');
+    setRainOn(false);
+    sound.setRain(false);
+    setEnergy(100);
+    setWakeTrigger((k) => k + 1);
+    sound.unlock();
+    showToast('GOOD MORNING! Fresh Sunny Day ☀️', 3000);
+  }, [showToast]);
 
   const handleConsumeItem = useCallback(
     (item) => {
@@ -399,6 +479,13 @@ export default function App() {
     setEnergy(80);
     setPsBestScore(0);
     setInventory({});
+    setBoughtAtStore(false);
+    setVisitedFriend(false);
+    setNightShiftDone(false);
+    setSleptInBed(false);
+    setTheme('day');
+    setRainOn(false);
+    sound.setRain(false);
     setActivePlace(null);
     pendingEndingRef.current = false;
     setResetGemsKey((k) => k + 1);
@@ -506,6 +593,7 @@ export default function App() {
           onFallback={handleFallback}
           onPropClick={handlePropClick}
           onWorldInteract={handleWorldInteract}
+          onZoneChange={setCurrentZone}
           onNearChange={setNearPrompt}
           onGemCollect={handleGemCollect}
           onAllGems={handleAllGems}
@@ -514,6 +602,9 @@ export default function App() {
           onJump={handleJump}
           onFirework={handleFirework}
           onAvatarClick={handleAvatarClick}
+          sleepyReady={sleepyReady}
+          sleepyTrigger={sleepyTrigger}
+          wakeTrigger={wakeTrigger}
           interactTrigger={interactTrigger}
           knockTrigger={knockTrigger}
           teleportTarget={teleportTarget}
@@ -774,18 +865,28 @@ export default function App() {
             })}
           </ul>
 
-          <div className="quest-bonus-head">NEIGHBORHOOD (CROSS BRIDGES OR JUMP)</div>
+          <div className="quest-bonus-head">NEIGHBORHOOD &amp; END OF DAY</div>
           <div className="quest-places-list">
+            <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('myhome')}>
+              <DoorOpen size={13} /> Go Inside My Home {sleepyReady ? '(Sleepy! 😴)' : '(Kitchen · Bed · Cat Mat)'}
+            </button>
             <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('neighbor')}>
-              <DoorOpen size={13} /> Friend&rsquo;s Home (PS &middot; TV &middot; Food)
+              <DoorOpen size={13} /> {visitedFriend ? '✓ ' : ''}Friend&rsquo;s Home (PS &middot; TV &middot; Food)
             </button>
             <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('market')}>
-              <ShoppingBag size={13} /> 24/7 Mart (Lays &amp; Chocolates)
+              <ShoppingBag size={13} /> {boughtAtStore ? '✓ ' : ''}24/7 Mart (Lays &amp; Chocolates)
             </button>
             <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('fetchbox')}>
               <CupSoda size={13} /> Fetch Box (Chilled Juices)
             </button>
           </div>
+          <p className="quest-story-hint">
+            {sleptInBed
+              ? '✓ Full day complete — rested in your big bed with your cat!'
+              : sleepyReady
+              ? '🌙 Night fell! Open your front door to sleep inside.'
+              : `Finish Portfolio (${completedModules.length}/5) + Mart/Fetch (${boughtAtStore ? '✓' : '0/1'}) + Friend's Home (${visitedFriend ? '✓' : '0/1'}) to trigger Night Shift.`}
+          </p>
 
           <div className="quest-bonus-head">BONUS OBJECTIVES</div>
           <div className="quest-bonus-grid">
@@ -1279,6 +1380,27 @@ export default function App() {
       <HowToPlayModal
         open={activePlace === 'help'}
         onClose={() => setActivePlace(null)}
+      />
+
+      <HomeInteriorModal
+        open={activePlace === 'myhome'}
+        onClose={() => setActivePlace(null)}
+        sleepy={sleepyReady}
+        energy={energy}
+        inventory={inventory}
+        onConsume={handleConsumeItem}
+        onSleep={handleSleepInBed}
+        onWakeSunny={handleWakeSunny}
+        onKitchenAction={(kind, msg) => {
+          setEnergy((e) => Math.min(100, e + (kind === 'chai' ? 20 : 12)));
+          sound.nom();
+          showToast(msg);
+        }}
+        onPetCatInside={() => {
+          sound.meow();
+          setCatPets((p) => p + 1);
+          showToast('Your cat is purring on its small mat! 🐾');
+        }}
       />
 
       {selectedCert && (
