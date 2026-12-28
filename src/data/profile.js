@@ -264,12 +264,12 @@ export const JOURNEY = [
     featured: false,
   },
   {
-    date: 'COMPLETED',
+    date: '1ST YR · DONE',
     tag: 'INTERNSHIP',
     title: 'Web Development Intern',
     org: 'InAmigos',
     detail:
-      'Hands-on internship exposure building practical web development workflows and delivering team tasks.',
+      'First-year internship — tried to understand the concepts as I went, while leaning heavily on AI tools to finish most of the final work. It pushed me to build stronger fundamentals myself.',
     featured: false,
   },
   {

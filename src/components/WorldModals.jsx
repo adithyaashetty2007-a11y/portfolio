@@ -1,0 +1,450 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Backpack,
+  Coins,
+  CupSoda,
+  DoorOpen,
+  Gamepad2,
+  Package,
+  ShoppingBag,
+  Sparkles,
+  Tv,
+  UtensilsCrossed,
+  X,
+  Zap,
+} from 'lucide-react';
+import { ALL_SNACKS, JUICE_ITEMS, MARKET_ITEMS, TV_CHANNELS } from '../data/worldItems.js';
+
+export function NeighborHomeModal({
+  open,
+  onClose,
+  energy,
+  psBestScore,
+  onKnock,
+  onMeal,
+  onPsFinish,
+  onChannelChange,
+}) {
+  const [tab, setTab] = useState('ps');
+  const [tvIdx, setTvIdx] = useState(0);
+  const [mealMsg, setMealMsg] = useState('');
+
+  // Mini PlayStation reaction-catch game!
+  const [psPlaying, setPsPlaying] = useState(false);
+  const [psScore, setPsScore] = useState(0);
+  const [psTime, setPsTime] = useState(10);
+  const [targetPos, setTargetPos] = useState({ x: 50, y: 50 });
+  const scoreRef = useRef(0);
+
+  useEffect(() => {
+    if (!open) {
+      setPsPlaying(false);
+      setMealMsg('');
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!psPlaying) return undefined;
+    const tick = setInterval(() => {
+      setPsTime((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [psPlaying]);
+
+  useEffect(() => {
+    if (psPlaying && psTime === 0) {
+      setPsPlaying(false);
+      onPsFinish(scoreRef.current);
+    }
+  }, [psPlaying, psTime, onPsFinish]);
+
+  if (!open) return null;
+
+  const startPs = () => {
+    scoreRef.current = 0;
+    setPsScore(0);
+    setPsTime(10);
+    setTargetPos({
+      x: 18 + Math.random() * 64,
+      y: 24 + Math.random() * 52,
+    });
+    setPsPlaying(true);
+  };
+
+  const hitTarget = () => {
+    if (!psPlaying) return;
+    scoreRef.current += 1;
+    setPsScore(scoreRef.current);
+    setTargetPos({
+      x: 16 + Math.random() * 68,
+      y: 22 + Math.random() * 56,
+    });
+  };
+
+  const curTv = TV_CHANNELS[tvIdx];
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Neighbor's Home" onClick={onClose}>
+      <div className="modal-panel world-modal neighbor-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-topbar">
+          <span className="panel-eyebrow">NEIGHBOR&rsquo;S HOME &middot; WEST BRIDGE</span>
+          <button type="button" className="top-icon-btn" onClick={onClose} aria-label="Leave house">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="world-header-row">
+          <div>
+            <h2 className="modal-title" style={{ marginTop: '0.2rem' }}>Friend&rsquo;s Cozy Home</h2>
+            <p className="panel-sub" style={{ marginTop: '0.18rem' }}>
+              Knock, hang out, play PlayStation, grab lunch or dinner, and watch TV.
+            </p>
+          </div>
+          <button type="button" className="mini-outline-btn knock-btn" onClick={onKnock}>
+            <DoorOpen size={14} /> Knock Door
+          </button>
+        </div>
+
+        <div className="energy-strip">
+          <span><Zap size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />Energy</span>
+          <div className="build-track energy-track">
+            <span className="build-fill energy-fill" style={{ width: `${energy}%` }} />
+          </div>
+          <strong>{energy}%</strong>
+        </div>
+
+        <div className="filter-pills" role="tablist" aria-label="House rooms">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'ps'}
+            className={`filter-pill ${tab === 'ps' ? 'active' : ''}`}
+            onClick={() => setTab('ps')}
+          >
+            <Gamepad2 size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+            PlayStation
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'tv'}
+            className={`filter-pill ${tab === 'tv' ? 'active' : ''}`}
+            onClick={() => setTab('tv')}
+          >
+            <Tv size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+            Watch TV
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'food'}
+            className={`filter-pill ${tab === 'food' ? 'active' : ''}`}
+            onClick={() => setTab('food')}
+          >
+            <UtensilsCrossed size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+            Lunch &amp; Dinner
+          </button>
+        </div>
+
+        {tab === 'ps' && (
+          <div className="room-card">
+            <div className="ps-hud">
+              <span><strong>PS MINI</strong> &middot; TAP GLOWING ORBS</span>
+              <span>TIME: <strong>{psTime}s</strong> &middot; SCORE: <strong>{psScore}</strong> &middot; BEST: <strong>{psBestScore}</strong></span>
+            </div>
+            <div className="ps-screen">
+              {!psPlaying ? (
+                <div className="ps-idle">
+                  <Gamepad2 size={32} style={{ color: '#38bdf8' }} />
+                  <strong>Ready to play?</strong>
+                  <small>Score points in 10s — earn +15 coins after every match!</small>
+                  <button type="button" className="hero-btn-primary" style={{ marginTop: '0.6rem', padding: '0.58rem 1.2rem', fontSize: '0.84rem' }} onClick={startPs}>
+                    {psScore > 0 ? 'Play Again' : 'Start Match'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="ps-orb"
+                  style={{ left: `${targetPos.x}%`, top: `${targetPos.y}%` }}
+                  onClick={hitTarget}
+                  aria-label="Hit game orb"
+                >
+                  <Sparkles size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'tv' && (
+          <div className="room-card">
+            <div className="tv-screen" style={{ background: curTv.bg }}>
+              <span className="tv-emoji">{curTv.emoji}</span>
+              <strong>{curTv.name}</strong>
+              <p>{curTv.tagline}</p>
+            </div>
+            <div className="tv-controls">
+              {TV_CHANNELS.map((ch, idx) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  className={`filter-pill ${tvIdx === idx ? 'active' : ''}`}
+                  onClick={() => {
+                    setTvIdx(idx);
+                    onChannelChange?.(ch.name);
+                  }}
+                >
+                  CH 0{idx + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'food' && (
+          <div className="room-card">
+            <div className="meal-grid">
+              <button
+                type="button"
+                className="meal-card"
+                onClick={() => {
+                  onMeal('Lunch', 'Hot rice, dal & crispy sides served!');
+                  setMealMsg('Lunch finished! Energy refilled to 100%.');
+                }}
+              >
+                <span className="meal-emoji">🍛</span>
+                <strong>Have Lunch</strong>
+                <small>Warm home plate &middot; Energy → 100%</small>
+              </button>
+              <button
+                type="button"
+                className="meal-card"
+                onClick={() => {
+                  onMeal('Dinner', 'Cozy late-night dinner served with warm lights!');
+                  setMealMsg('Dinner finished! Ready for late-night builds.');
+                }}
+              >
+                <span className="meal-emoji">🍜</span>
+                <strong>Have Dinner</strong>
+                <small>Cozy night meal &middot; Energy → 100%</small>
+              </button>
+            </div>
+            {mealMsg && <p className="meal-feedback">✓ {mealMsg}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SupermarketModal({ open, onClose, coins, inventory, onBuy }) {
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="24/7 Mini Supermarket" onClick={onClose}>
+      <div className="modal-panel world-modal mart-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-topbar">
+          <span className="panel-eyebrow">24/7 MART &middot; EAST BRIDGE</span>
+          <div className="modal-topbar-right">
+            <span className="coin-pill"><Coins size={13} /> {coins} Coins</span>
+            <button type="button" className="top-icon-btn" onClick={onClose} aria-label="Close supermarket">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <h2 className="modal-title">
+          <ShoppingBag size={22} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 8, color: '#fb923c' }} />
+          Mini Supermarket
+        </h2>
+        <p className="panel-sub">
+          Spend coins to pick up Lays chips and chocolates — stored right in your Bag.
+        </p>
+
+        <div className="shop-grid">
+          {MARKET_ITEMS.map((item) => {
+            const owned = inventory[item.id] || 0;
+            const canAfford = coins >= item.price;
+            return (
+              <div className="shop-card" key={item.id}>
+                <div className="shop-badge-row">
+                  <span className="pack-chip" style={{ background: item.accent, color: '#0b1120' }}>
+                    {item.badge}
+                  </span>
+                  <span className="owned-tag">Bag: {owned}</span>
+                </div>
+                <strong>{item.name}</strong>
+                <p>{item.desc}</p>
+                <div className="shop-foot">
+                  <span className="price-tag"><Coins size={12} /> {item.price}</span>
+                  <button
+                    type="button"
+                    className={`buy-btn ${canAfford ? '' : 'disabled'}`}
+                    disabled={!canAfford}
+                    onClick={() => onBuy(item, 'mart')}
+                  >
+                    Buy
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FetchBoxModal({ open, onClose, coins, inventory, onBuy }) {
+  const [dispensedMsg, setDispensedMsg] = useState('');
+  const [dispensing, setDispensing] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setDispensedMsg('');
+      setDispensing(false);
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleFetch = (item) => {
+    if (coins < item.price || dispensing) return;
+    setDispensing(true);
+    setDispensedMsg(`Dispensing ${item.name}...`);
+    onBuy(item, 'fetchbox');
+    setTimeout(() => {
+      setDispensing(false);
+      setDispensedMsg(`✓ Grabbed ${item.name} from pickup slot!`);
+    }, 480);
+  };
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Fetch Box Juice Kiosk" onClick={onClose}>
+      <div className="modal-panel world-modal fetch-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-topbar">
+          <span className="panel-eyebrow">FETCH BOX &middot; CHILLED JUICES</span>
+          <div className="modal-topbar-right">
+            <span className="coin-pill"><Coins size={13} /> {coins} Coins</span>
+            <button type="button" className="top-icon-btn" onClick={onClose} aria-label="Close Fetch Box">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <h2 className="modal-title">
+          <CupSoda size={22} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 8, color: '#38bdf8' }} />
+          Fetch Box Juice Station
+        </h2>
+        <p className="panel-sub">
+          Tap a chilled juice to pay with coins and dispense it straight into your Bag.
+        </p>
+
+        <div className="shop-grid">
+          {JUICE_ITEMS.map((item) => {
+            const owned = inventory[item.id] || 0;
+            const canAfford = coins >= item.price;
+            return (
+              <div className="shop-card" key={item.id}>
+                <div className="shop-badge-row">
+                  <span className="pack-chip" style={{ background: item.accent, color: '#0b1120' }}>
+                    {item.badge}
+                  </span>
+                  <span className="owned-tag">Bag: {owned}</span>
+                </div>
+                <strong>{item.name}</strong>
+                <p>{item.desc}</p>
+                <div className="shop-foot">
+                  <span className="price-tag"><Coins size={12} /> {item.price}</span>
+                  <button
+                    type="button"
+                    className={`buy-btn cyan ${canAfford ? '' : 'disabled'}`}
+                    disabled={!canAfford || dispensing}
+                    onClick={() => handleFetch(item)}
+                  >
+                    Fetch
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={`pickup-slot ${dispensing ? 'active' : ''}`}>
+          <Package size={15} />
+          <span>{dispensedMsg || 'Pickup slot ready — select a juice above.'}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BagModal({ open, onClose, coins, energy, inventory, onConsume, onOpenPlace }) {
+  if (!open) return null;
+
+  const ownedItems = ALL_SNACKS.filter((item) => (inventory[item.id] || 0) > 0);
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Snacks and Juice Bag" onClick={onClose}>
+      <div className="modal-panel world-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-topbar">
+          <span className="panel-eyebrow">INVENTORY &middot; SNACKS &amp; DRINKS</span>
+          <button type="button" className="top-icon-btn" onClick={onClose} aria-label="Close bag">
+            <X size={16} />
+          </button>
+        </div>
+
+        <h2 className="modal-title">
+          <Backpack size={22} style={{ display: 'inline', verticalAlign: '-3px', marginRight: 8, color: '#fde68a' }} />
+          My Rooftop Bag
+        </h2>
+
+        <div className="energy-strip">
+          <span><Coins size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} /><strong>{coins} Coins</strong></span>
+          <div className="build-track energy-track">
+            <span className="build-fill energy-fill" style={{ width: `${energy}%` }} />
+          </div>
+          <strong>Energy {energy}%</strong>
+        </div>
+
+        {ownedItems.length === 0 ? (
+          <div className="bag-empty">
+            <p>Your bag is empty! Cross the east bridge to buy Lays, chocolates, or juices.</p>
+            <div className="modal-actions" style={{ marginTop: '0.85rem' }}>
+              <button type="button" className="contact-pill primary" onClick={() => { onClose(); onOpenPlace('market'); }}>
+                Visit 24/7 Mart
+              </button>
+              <button type="button" className="contact-pill" onClick={() => { onClose(); onOpenPlace('fetchbox'); }}>
+                Open Fetch Box
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="shop-grid">
+            {ownedItems.map((item) => (
+              <div className="shop-card" key={item.id}>
+                <div className="shop-badge-row">
+                  <span className="pack-chip" style={{ background: item.accent, color: '#0b1120' }}>
+                    {item.badge}
+                  </span>
+                  <span className="owned-tag">x{inventory[item.id]}</span>
+                </div>
+                <strong>{item.name}</strong>
+                <p>+{item.energy}% energy</p>
+                <button
+                  type="button"
+                  className="buy-btn"
+                  style={{ marginTop: '0.45rem', alignSelf: 'flex-start' }}
+                  onClick={() => onConsume(item)}
+                >
+                  {item.verb} 1
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

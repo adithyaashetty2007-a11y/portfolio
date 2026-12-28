@@ -1,23 +1,47 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
+  ArrowLeft,
   ArrowUpRight,
   Award,
+  Backpack,
+  BookOpen,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Circle,
+  CloudRain,
+  Coins,
   Copy,
+  CupSoda,
+  DoorOpen,
+  FileText,
+  Gamepad2,
   Github,
+  Heart,
   Linkedin,
+  ListChecks,
   Mail,
   Moon,
+  RotateCcw,
+  Share2,
+  ShoppingBag,
   Sparkles,
   Sun,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
 import IslandScene from './components/IslandScene.jsx';
 import ProjectModal from './components/ProjectModal.jsx';
+import {
+  BagModal,
+  FetchBoxModal,
+  NeighborHomeModal,
+  SupermarketModal,
+} from './components/WorldModals.jsx';
+import { sound } from './utils/sound.js';
 import {
   CERTIFICATIONS,
   CORE_SKILLS,
@@ -29,55 +53,373 @@ import {
   PROJECTS,
 } from './data/profile.js';
 
+const SAVE_KEY = 'rooftop_save_v1';
+const TOTAL_GEMS = 6;
+const CAT_GOAL = 3;
+
 const SECTIONS = [
   { id: 'home', label: 'Home' },
-  { id: 'skills', label: 'Skills' },
   { id: 'projects', label: 'Projects' },
+  { id: 'skills', label: 'Skills' },
   { id: 'journey', label: 'Journey' },
   { id: 'certs', label: 'Certs' },
   { id: 'contact', label: 'Contact' },
 ];
 
+const QUEST_MODULES = [
+  { id: 'projects', label: 'Open Laptop', sub: 'Inspect selected projects', pct: 20 },
+  { id: 'skills', label: 'Open Skills Crate', sub: 'Core vs. AI-assisted stack', pct: 20 },
+  { id: 'journey', label: 'Check Trophy Stand', sub: 'Roles, hackathons & wins', pct: 20 },
+  { id: 'certs', label: 'Read Bookshelf', sub: 'Education & 5 certificates', pct: 20 },
+  { id: 'contact', label: 'Check Mailbox', sub: 'Email, LinkedIn & GitHub', pct: 20 },
+];
+
+const DEFAULT_SHARE_CAPTION = `I just explored Adithya A Shetty's 2027 Lo-Fi 3D Rooftop portfolio — walk around with WASD, pet the coding cat, collect 6 Dev Gems, and ship the deploy!
+
+Check it out: https://adithyaashetty2007-a11y.github.io/portfolio/`;
+
+function loadSave() {
+  const defaults = {
+    completedModules: [],
+    collectedGems: [],
+    catPets: 0,
+    endingSeen: false,
+    coins: 100,
+    energy: 80,
+    psBestScore: 0,
+    inventory: {},
+  };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    const validIds = new Set(QUEST_MODULES.map((m) => m.id));
+    const completedModules = Array.isArray(parsed.completedModules)
+      ? parsed.completedModules.filter((id) => validIds.has(id))
+      : [];
+    const collectedGems = Array.isArray(parsed.collectedGems)
+      ? [...new Set(parsed.collectedGems.filter((n) => Number.isInteger(n) && n >= 0 && n < TOTAL_GEMS))]
+      : [];
+    const catPets = Number.isFinite(parsed.catPets) ? Math.max(0, Math.floor(parsed.catPets)) : 0;
+    const coins = Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : 100;
+    const energy = Number.isFinite(parsed.energy) ? Math.max(0, Math.min(100, Math.round(parsed.energy))) : 80;
+    const psBestScore = Number.isFinite(parsed.psBestScore) ? Math.max(0, Math.floor(parsed.psBestScore)) : 0;
+    const inventory = parsed.inventory && typeof parsed.inventory === 'object' ? parsed.inventory : {};
+    return {
+      completedModules,
+      collectedGems,
+      catPets,
+      endingSeen: Boolean(parsed.endingSeen),
+      coins,
+      energy,
+      psBestScore,
+      inventory,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 export default function App() {
+  const initialSave = useMemo(() => loadSave(), []);
+
   const [section, setSection] = useState('home');
-  const [theme, setTheme] = useState('twilight');
+  const [playMode, setPlayMode] = useState(false);
+  const [theme, setTheme] = useState('night');
+  const [rainOn, setRainOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(false);
   const [lowPower, setLowPower] = useState(false);
   const [webglFallback, setWebglFallback] = useState(false);
+
+  const [completedModules, setCompletedModules] = useState(initialSave.completedModules);
+  const [collectedGems, setCollectedGems] = useState(initialSave.collectedGems);
+  const [catPets, setCatPets] = useState(initialSave.catPets);
+  const [endingSeen, setEndingSeen] = useState(initialSave.endingSeen);
+  const [coins, setCoins] = useState(initialSave.coins);
+  const [energy, setEnergy] = useState(initialSave.energy);
+  const [psBestScore, setPsBestScore] = useState(initialSave.psBestScore);
+  const [inventory, setInventory] = useState(initialSave.inventory);
+
+  const [questOpen, setQuestOpen] = useState(false);
+  const [showSimpleView, setShowSimpleView] = useState(false);
+  const [endingOpen, setEndingOpen] = useState(false);
+  const [activePlace, setActivePlace] = useState(null); // 'neighbor' | 'market' | 'fetchbox' | 'bag' | null
+  const [knockTrigger, setKnockTrigger] = useState(0);
+  const [teleportTarget, setTeleportTarget] = useState({ target: 'home', seq: 0 });
+  const [shareCaption, setShareCaption] = useState(DEFAULT_SHARE_CAPTION);
+  const [captionCopied, setCaptionCopied] = useState(false);
+
   const [category, setCategory] = useState('ALL');
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedCert, setSelectedCert] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [sparkleKey, setSparkleKey] = useState(0);
   const [toast, setToast] = useState('');
+  const [nearPrompt, setNearPrompt] = useState(null);
+  const [interactTrigger, setInteractTrigger] = useState(0);
+  const [touchJumpTrigger, setTouchJumpTrigger] = useState(0);
+  const [resetGemsKey, setResetGemsKey] = useState(0);
 
-  const showToast = useCallback((msg) => {
+  const touchMoveRef = useRef({ x: 0, z: 0 });
+  const toastTimerRef = useRef(null);
+  const pendingEndingRef = useRef(false);
+
+  const buildPct = Math.min(100, completedModules.length * 20);
+  const allModulesDone = completedModules.length >= QUEST_MODULES.length;
+  const gemsCount = collectedGems.length;
+  const bagCount = Object.values(inventory).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const anyModalOpen = Boolean(selectedProject || selectedCert || showSimpleView || endingOpen || activePlace);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({
+          completedModules,
+          collectedGems,
+          catPets,
+          endingSeen,
+          coins,
+          energy,
+          psBestScore,
+          inventory,
+        })
+      );
+    } catch {
+      // ignore quota / privacy-mode errors
+    }
+  }, [completedModules, collectedGems, catPets, endingSeen, coins, energy, psBestScore, inventory]);
+
+  const showToast = useCallback((msg, duration = 2400) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2400);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), duration);
   }, []);
 
-  const handleGiftClick = useCallback(
-    (target, label) => {
-      setSection(target);
-      showToast(`${label} → ${target.toUpperCase()}`);
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    sound.stopRain();
+  }, []);
+
+  const markModuleDone = useCallback(
+    (target) => {
+      if (!QUEST_MODULES.some((m) => m.id === target)) return;
+      setCompletedModules((prev) => {
+        if (prev.includes(target)) return prev;
+        const next = [...prev, target];
+        const nextPct = Math.min(100, next.length * 20);
+        setCoins((c) => c + 10);
+        if (next.length >= QUEST_MODULES.length) {
+          sound.victory();
+          pendingEndingRef.current = true;
+          showToast('BUILD 100% — DEPLOY SHIPPED! +10 COINS 🎆', 3400);
+        } else {
+          sound.unlock();
+          showToast(`MODULE ONLINE · BUILD ${nextPct}% · +10 COINS`);
+        }
+        return next;
+      });
     },
     [showToast]
   );
 
+  const navigateSection = useCallback(
+    (target, label) => {
+      setSection(target);
+      if (target === 'home') {
+        if (pendingEndingRef.current && !endingSeen) {
+          pendingEndingRef.current = false;
+          setEndingSeen(true);
+          setEndingOpen(true);
+        }
+      } else {
+        if (label) {
+          showToast(`${label} → ${target.toUpperCase()}`);
+        }
+        markModuleDone(target);
+      }
+    },
+    [endingSeen, markModuleDone, showToast]
+  );
+
+  const handlePropClick = useCallback(
+    (target, label) => {
+      navigateSection(target, label);
+    },
+    [navigateSection]
+  );
+
+  const handleGemCollect = useCallback(
+    (count, total, idx) => {
+      sound.gem(count - 1);
+      setCoins((c) => c + 20);
+      setCollectedGems((prev) => {
+        if (typeof idx === 'number' && !prev.includes(idx)) return [...prev, idx];
+        return prev;
+      });
+      showToast(`GEM ${count}/${total} · +20 COINS!`);
+    },
+    [showToast]
+  );
+
+  const handleAllGems = useCallback(() => {
+    sound.victory();
+    showToast('BONUS COMPLETE · 6/6 DEV GEMS! GG', 3200);
+  }, [showToast]);
+
+  const handleCatPet = useCallback(() => {
+    sound.meow();
+    setCatPets((prev) => {
+      const next = prev + 1;
+      if (next === CAT_GOAL) {
+        showToast(`CAT LOVE ${next}/${CAT_GOAL} — PURR MAX! 🐾`, 2800);
+      } else if (next < CAT_GOAL) {
+        showToast(`PETTED BYTE · CAT LOVE ${next}/${CAT_GOAL} 🐾`);
+      } else {
+        showToast(`MEOW! (${next} pets) 🐾`);
+      }
+      return next;
+    });
+  }, [showToast]);
+
+  const handleJump = useCallback(() => sound.jump(), []);
+  const handleFirework = useCallback(() => sound.firework(), []);
+  const handleAvatarClick = useCallback(() => sound.beep(640, 0.08, 'triangle', 0.04), []);
+  const handleCustomerClick = useCallback(() => {
+    sound.beep(580, 0.07, 'sine', 0.04);
+    showToast('VISITOR: "LOVE THE ROOFTOP!" 👋');
+  }, [showToast]);
+
+  const handleWorldInteract = useCallback(
+    (target) => {
+      setQuestOpen(false);
+      if (target === 'neighbor') {
+        sound.knock();
+        setKnockTrigger((k) => k + 1);
+        showToast("KNOCK KNOCK! FRIEND'S HOME OPENED 🚪");
+      } else if (target === 'market') {
+        sound.beep(520, 0.07, 'triangle', 0.045);
+        showToast('WELCOME TO 24/7 MINI SUPERMARKET 🛍️');
+      } else if (target === 'fetchbox') {
+        sound.beep(660, 0.07, 'sine', 0.045);
+        showToast('FETCH BOX · PICK A CHILLED JUICE 🧃');
+      }
+      setActivePlace(target);
+    },
+    [showToast]
+  );
+
+  const handleBuyItem = useCallback(
+    (item, source) => {
+      if (coins < item.price) {
+        showToast('Not enough coins! Find gems or play PS.');
+        return;
+      }
+      setCoins((c) => c - item.price);
+      setInventory((prev) => ({ ...prev, [item.id]: (prev[item.id] || 0) + 1 }));
+      if (source === 'fetchbox') {
+        sound.dispense();
+        showToast(`FETCHED ${item.name.toUpperCase()} 🧃`);
+      } else {
+        sound.cash();
+        showToast(`BOUGHT ${item.name.toUpperCase()} · -${item.price} COINS`);
+      }
+    },
+    [coins, showToast]
+  );
+
+  const handleConsumeItem = useCallback(
+    (item) => {
+      setInventory((prev) => {
+        const cur = prev[item.id] || 0;
+        if (cur <= 0) return prev;
+        return { ...prev, [item.id]: cur - 1 };
+      });
+      setEnergy((e) => Math.min(100, e + item.energy));
+      sound.nom();
+      showToast(`${item.verb.toUpperCase()} ${item.name} · +${item.energy}% ENERGY`);
+    },
+    [showToast]
+  );
+
+  const handleMeal = useCallback(
+    (label, desc) => {
+      setEnergy(100);
+      sound.nom();
+      showToast(`${label.toUpperCase()} · ${desc}`);
+    },
+    [showToast]
+  );
+
+  const handlePsFinish = useCallback(
+    (score) => {
+      setCoins((c) => c + 15);
+      setPsBestScore((best) => Math.max(best, score));
+      sound.victory();
+      showToast(`PS MATCH OVER · SCORE ${score} · +15 COINS 🎮`, 3000);
+    },
+    [showToast]
+  );
+
+  const visitPlaceQuick = useCallback(
+    (target) => {
+      setQuestOpen(false);
+      setPlayMode(true);
+      setSection('home');
+      setTeleportTarget((prev) => ({ target, seq: prev.seq + 1 }));
+      handleWorldInteract(target);
+    },
+    [handleWorldInteract]
+  );
+
+  const handleToggleSound = useCallback(() => {
+    const muted = sound.toggle(rainOn);
+    setSoundOn(!muted);
+    showToast(muted ? 'AUDIO MUTED' : 'LO-FI AUDIO ON');
+  }, [rainOn, showToast]);
+
+  const handleToggleRain = useCallback(() => {
+    setRainOn((prev) => {
+      const next = !prev;
+      sound.setRain(next);
+      showToast(next ? 'LO-FI RAIN ON' : 'CLEAR NIGHT SKY');
+      return next;
+    });
+  }, [showToast]);
+
+  const handleResetProgress = useCallback(() => {
+    setCompletedModules([]);
+    setCollectedGems([]);
+    setCatPets(0);
+    setEndingSeen(false);
+    setEndingOpen(false);
+    setCoins(100);
+    setEnergy(80);
+    setPsBestScore(0);
+    setInventory({});
+    setActivePlace(null);
+    pendingEndingRef.current = false;
+    setResetGemsKey((k) => k + 1);
+    setTeleportTarget((prev) => ({ target: 'home', seq: prev.seq + 1 }));
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // ignore
+    }
+    sound.beep(360, 0.1, 'triangle', 0.045);
+    showToast('PROGRESS RESET · 100 COINS RESTORED');
+  }, [showToast]);
+
   const curIdx = SECTIONS.findIndex((s) => s.id === section);
 
   const goPrev = useCallback(() => {
-    setSection((cur) => {
-      const i = SECTIONS.findIndex((s) => s.id === cur);
-      return i > 0 ? SECTIONS[i - 1].id : cur;
-    });
-  }, []);
+    const i = SECTIONS.findIndex((s) => s.id === section);
+    if (i > 0) navigateSection(SECTIONS[i - 1].id);
+  }, [navigateSection, section]);
 
   const goNext = useCallback(() => {
-    setSection((cur) => {
-      const i = SECTIONS.findIndex((s) => s.id === cur);
-      return i < SECTIONS.length - 1 ? SECTIONS[i + 1].id : cur;
-    });
-  }, []);
+    const i = SECTIONS.findIndex((s) => s.id === section);
+    if (i < SECTIONS.length - 1) navigateSection(SECTIONS[i + 1].id);
+  }, [navigateSection, section]);
 
   const handleFallback = useCallback(() => {
     setWebglFallback(true);
@@ -85,19 +427,35 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (selectedProject || selectedCert) {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
         if (e.key === 'Escape') {
-          setSelectedProject(null);
-          setSelectedCert(null);
+          setEndingOpen(false);
         }
         return;
       }
-      if (e.key === 'ArrowRight') goNext();
-      if (e.key === 'ArrowLeft') goPrev();
+      if (e.key === 'Escape') {
+        if (selectedProject || selectedCert) {
+          setSelectedProject(null);
+          setSelectedCert(null);
+        } else if (activePlace) {
+          setActivePlace(null);
+        } else if (showSimpleView) {
+          setShowSimpleView(false);
+        } else if (endingOpen) {
+          setEndingOpen(false);
+        } else if (questOpen) {
+          setQuestOpen(false);
+        }
+        return;
+      }
+      if (!anyModalOpen && e.key.toLowerCase() === 'q') {
+        setQuestOpen((v) => !v);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [goNext, goPrev, selectedProject, selectedCert]);
+  }, [activePlace, anyModalOpen, endingOpen, questOpen, selectedCert, selectedProject, showSimpleView]);
 
   const filteredProjects =
     category === 'ALL'
@@ -108,73 +466,199 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
       setCopied(true);
+      showToast('EMAIL COPIED');
       setTimeout(() => setCopied(false), 2200);
     } catch {
       window.location.href = `mailto:${PROFILE.email}`;
     }
   };
 
+  const handleCopyCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(shareCaption);
+      setCaptionCopied(true);
+      showToast('CAPTION COPIED — READY FOR LINKEDIN');
+      setTimeout(() => setCaptionCopied(false), 2200);
+    } catch {
+      showToast('Select the text and copy manually');
+    }
+  };
+
+  const showIntroHero = section === 'home' && !playMode;
+
   return (
-    <div className={`app-shell ${theme === 'morning' ? 'morning' : ''}`}>
+    <div className={`app-shell ${theme === 'dusk' ? 'dusk' : ''} ${playMode ? 'play-mode' : ''}`}>
       {!webglFallback && (
         <IslandScene
           section={section}
+          playMode={playMode}
+          completedModules={completedModules}
+          fireworksActive={allModulesDone}
           theme={theme}
+          rainOn={rainOn}
           lowPower={lowPower}
+          modalOpen={anyModalOpen}
           onFallback={handleFallback}
-          onGiftClick={handleGiftClick}
-          sparkleKey={sparkleKey}
+          onPropClick={handlePropClick}
+          onWorldInteract={handleWorldInteract}
+          onNearChange={setNearPrompt}
+          onGemCollect={handleGemCollect}
+          onAllGems={handleAllGems}
+          onCatPet={handleCatPet}
+          onCustomerClick={handleCustomerClick}
+          onJump={handleJump}
+          onFirework={handleFirework}
+          onAvatarClick={handleAvatarClick}
+          interactTrigger={interactTrigger}
+          knockTrigger={knockTrigger}
+          teleportTarget={teleportTarget}
+          touchMoveRef={touchMoveRef}
+          touchJumpTrigger={touchJumpTrigger}
+          resetGemsKey={resetGemsKey}
+          initialCollectedGems={initialSave.collectedGems}
         />
       )}
-      <div className="read-scrim" aria-hidden="true" />
+      <div className={`read-scrim ${showIntroHero ? '' : 'subtle'}`} aria-hidden="true" />
 
-      <button
-        type="button"
-        className="perf-hint"
-        onClick={() => setLowPower((v) => !v)}
-        title="Toggle Eco mode for older laptops"
-      >
-        <span className="perf-dot" style={{ background: lowPower ? '#fbbf24' : '#4ade80' }} />
-        <Zap size={12} />
-        {lowPower ? 'ECO WINTER 3D' : 'SMOOTH WINTER 3D'}
-      </button>
-
-      <div className="home-hud-strip" aria-label="Status overview">
-        <div className="hud-chip">
-          <small>ROLE</small>
-          <strong>GDG SJEC</strong>
-        </div>
-        <div className="hud-chip gold">
-          <small>CLUB</small>
-          <strong>NUCLEUS SJEC</strong>
-        </div>
-        <div className="hud-chip">
-          <small>NETWORK</small>
-          <strong>1,019</strong>
-        </div>
-      </div>
-
-      <div className="top-controls" aria-label="Quick links">
+      <div className="top-left-bar">
         <button
           type="button"
-          className="top-icon-btn"
-          title="Sparkle the Christmas Tree"
-          aria-label="Sparkle the Christmas tree"
-          onClick={() => {
-            setSparkleKey((k) => k + 1);
-            showToast('MERRY CHRISTMAS · TREE SPARKLE!');
-          }}
+          className="perf-hint"
+          onClick={() => setLowPower((v) => !v)}
+          title="Toggle Eco mode for older laptops"
         >
-          <Sparkles size={15} />
+          <span className="perf-dot" style={{ background: lowPower ? '#fbbf24' : '#4ade80' }} />
+          <Zap size={12} />
+          {lowPower ? 'ECO 3D' : 'SMOOTH 3D'}
+        </button>
+
+        {playMode && section === 'home' && (
+          <button
+            type="button"
+            className="back-intro-btn"
+            onClick={() => setPlayMode(false)}
+          >
+            <ArrowLeft size={13} /> Intro
+          </button>
+        )}
+
+        <div className="home-hud-strip" aria-label="Game progress HUD">
+          <button
+            type="button"
+            className={`hud-chip build ${allModulesDone ? 'done' : ''}`}
+            onClick={() => setQuestOpen((v) => !v)}
+            title="Open Quest Log (Q)"
+          >
+            <div className="hud-build-top">
+              <small>BUILD</small>
+              <strong>{buildPct}%</strong>
+            </div>
+            <div className="build-track" aria-hidden="true">
+              <span className="build-fill" style={{ width: `${buildPct}%` }} />
+            </div>
+          </button>
+
+          <div className="hud-chip gold">
+            <small>GEMS</small>
+            <strong>
+              {gemsCount}/{TOTAL_GEMS}
+              {gemsCount >= TOTAL_GEMS ? ' ✓' : ''}
+            </strong>
+          </div>
+
+          <div className={`hud-chip pink ${catPets >= CAT_GOAL ? 'done' : ''}`}>
+            <small>CAT</small>
+            <strong>
+              <Heart size={10} style={{ display: 'inline', marginRight: 2, verticalAlign: '-1px' }} />
+              {Math.min(catPets, CAT_GOAL)}/{CAT_GOAL}
+            </strong>
+          </div>
+
+          <div className="hud-chip gold">
+            <small>COINS</small>
+            <strong>
+              <Coins size={10} style={{ display: 'inline', marginRight: 2, verticalAlign: '-1px' }} />
+              {coins}
+            </strong>
+          </div>
+
+          <button
+            type="button"
+            className={`hud-chip action ${activePlace === 'bag' ? 'active' : ''}`}
+            onClick={() => setActivePlace((v) => (v === 'bag' ? null : 'bag'))}
+            title="Open Bag (Lays, Chocolates & Juices)"
+          >
+            <small>BAG</small>
+            <strong>
+              <Backpack size={10} style={{ display: 'inline', marginRight: 2, verticalAlign: '-1px' }} />
+              {bagCount}
+            </strong>
+          </button>
+
+          <button
+            type="button"
+            className={`hud-chip action ${questOpen ? 'active' : ''}`}
+            onClick={() => setQuestOpen((v) => !v)}
+            aria-expanded={questOpen}
+          >
+            <small>QUESTS</small>
+            <strong>
+              <ListChecks size={11} style={{ display: 'inline', marginRight: 2, verticalAlign: '-1px' }} />
+              LOG
+            </strong>
+          </button>
+        </div>
+
+        {allModulesDone && (
+          <button
+            type="button"
+            className="shipped-banner-btn"
+            onClick={() => {
+              setEndingSeen(true);
+              setEndingOpen(true);
+            }}
+          >
+            <Sparkles size={12} /> SHIPPED
+          </button>
+        )}
+      </div>
+
+      <div className="top-controls" aria-label="Quick controls and links">
+        <button
+          type="button"
+          className={`top-icon-btn ${soundOn ? 'active' : ''}`}
+          title={soundOn ? 'Mute Audio' : 'Enable Lo-Fi Audio (Muted by default)'}
+          aria-label={soundOn ? 'Mute audio' : 'Unmute audio'}
+          onClick={handleToggleSound}
+        >
+          {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+        </button>
+        <button
+          type="button"
+          className={`top-icon-btn ${rainOn ? 'active' : ''}`}
+          title={rainOn ? 'Stop Rain' : 'Start Lo-Fi Rain'}
+          aria-label={rainOn ? 'Stop rain' : 'Start rain'}
+          onClick={handleToggleRain}
+        >
+          <CloudRain size={15} />
         </button>
         <button
           type="button"
           className="top-icon-btn"
-          aria-label={`Switch to ${theme === 'twilight' ? 'morning' : 'twilight'}`}
-          onClick={() => setTheme((t) => (t === 'twilight' ? 'morning' : 'twilight'))}
-          title={theme === 'twilight' ? 'Himalayan Morning' : 'Christmas Twilight'}
+          aria-label={`Switch to ${theme === 'night' ? 'dusk' : 'night'}`}
+          onClick={() => setTheme((t) => (t === 'night' ? 'dusk' : 'night'))}
+          title={theme === 'night' ? 'Soft Dusk' : 'Late Night'}
         >
-          {theme === 'twilight' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'night' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+        <button
+          type="button"
+          className="top-icon-btn"
+          title="Simple Portfolio View"
+          aria-label="Open simple readable portfolio"
+          onClick={() => setShowSimpleView(true)}
+        >
+          <FileText size={15} />
         </button>
         <a
           href={PROFILE.github}
@@ -204,35 +688,150 @@ export default function App() {
         </div>
       )}
 
+      {questOpen && (
+        <aside className="quest-drawer" aria-label="Rooftop Quest Log">
+          <div className="quest-head">
+            <div>
+              <span className="panel-eyebrow">ROOFTOP CHECKLIST</span>
+              <h3>Ship Release &middot; {buildPct}%</h3>
+            </div>
+            <button
+              type="button"
+              className="top-icon-btn"
+              onClick={() => setQuestOpen(false)}
+              aria-label="Close quest log"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="build-track large">
+            <span className="build-fill" style={{ width: `${buildPct}%` }} />
+          </div>
+
+          <ul className="quest-list">
+            {QUEST_MODULES.map((m) => {
+              const done = completedModules.includes(m.id);
+              return (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    className={`quest-row ${done ? 'done' : ''}`}
+                    onClick={() => {
+                      navigateSection(m.id, m.label.toUpperCase());
+                      setQuestOpen(false);
+                    }}
+                  >
+                    {done ? (
+                      <CheckCircle2 size={16} className="q-icon done" />
+                    ) : (
+                      <Circle size={16} className="q-icon" />
+                    )}
+                    <span className="q-text">
+                      <strong>{m.label}</strong>
+                      <small>{m.sub}</small>
+                    </span>
+                    <span className="q-pct">{done ? 'OK' : `+${m.pct}%`}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="quest-bonus-head">NEIGHBORHOOD (CROSS BRIDGES OR JUMP)</div>
+          <div className="quest-places-list">
+            <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('neighbor')}>
+              <DoorOpen size={13} /> Friend&rsquo;s Home (PS &middot; TV &middot; Food)
+            </button>
+            <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('market')}>
+              <ShoppingBag size={13} /> 24/7 Mart (Lays &amp; Chocolates)
+            </button>
+            <button type="button" className="quest-place-btn" onClick={() => visitPlaceQuick('fetchbox')}>
+              <CupSoda size={13} /> Fetch Box (Chilled Juices)
+            </button>
+          </div>
+
+          <div className="quest-bonus-head">BONUS OBJECTIVES</div>
+          <div className="quest-bonus-grid">
+            <div className={`quest-bonus ${gemsCount >= TOTAL_GEMS ? 'done' : ''}`}>
+              <strong>Dev Gems</strong>
+              <span>
+                {gemsCount} / {TOTAL_GEMS}
+              </span>
+            </div>
+            <div className={`quest-bonus ${catPets >= CAT_GOAL ? 'done' : ''}`}>
+              <strong>Pet Cat</strong>
+              <span>
+                {Math.min(catPets, CAT_GOAL)} / {CAT_GOAL}
+              </span>
+            </div>
+          </div>
+
+          <div className="quest-foot">
+            <button
+              type="button"
+              className="mini-outline-btn"
+              onClick={handleResetProgress}
+            >
+              <RotateCcw size={12} /> Reset Progress
+            </button>
+            <button
+              type="button"
+              className="mini-outline-btn"
+              onClick={() => {
+                setQuestOpen(false);
+                setShowSimpleView(true);
+              }}
+            >
+              <BookOpen size={12} /> Simple View
+            </button>
+          </div>
+        </aside>
+      )}
+
       <main className="stage-overlay">
-        {section === 'home' && (
+        {showIntroHero && (
           <section className="home-hero">
             <p className="hero-eyebrow">
-              HIMALAYAN WINTER &middot; CSE &rsquo;29 &middot; GDG SJEC &middot; NUCLEUS
+              2027 ROOFTOP &middot; CSE &rsquo;29 &middot; GDG SJEC &middot; NUCLEUS
             </p>
-            <h1 className="hero-serif">
+            <h1 className="hero-title">
               Adithya
               <em>A Shetty</em>
             </h1>
             <div className="hero-rule" />
             <p className="hero-copy">
-              Welcome to my snowy Himalayan cottage. I&rsquo;m an intermediate student at SJEC
-              Mangaluru learning to build real projects and use AI properly — not an expert yet.
+              Welcome to my late-night coder rooftop. I&rsquo;m an intermediate student at SJEC
+              Mangaluru learning to build real projects and use AI properly — with my coding cat.
             </p>
-            <button
-              type="button"
-              className="hero-btn-cream"
-              onClick={() => setSection('projects')}
-            >
-              Unwrap my work <ArrowRight size={16} />
-            </button>
+
+            <div className="hero-actions">
+              <button
+                type="button"
+                className="hero-btn-primary"
+                onClick={() => {
+                  setPlayMode(true);
+                  sound.beep(520, 0.08, 'triangle', 0.045);
+                  showToast('PLAY MODE · WASD WALK · E OPEN · CLICK CAT');
+                }}
+              >
+                <Gamepad2 size={17} /> PLAY GAME &rarr;
+              </button>
+              <button
+                type="button"
+                className="hero-btn-secondary"
+                onClick={() => setShowSimpleView(true)}
+              >
+                <FileText size={15} /> Skip Game · Portfolio
+              </button>
+            </div>
 
             <div className="holiday-note" role="note">
               <span className="note-pin" aria-hidden="true" />
-              <span className="note-stamp">DEC &rsquo;26 &middot; HOLIDAY NOTE</span>
+              <span className="note-stamp">2027 &middot; LO-FI BUILD NOTE</span>
               <p className="note-text">
-                &ldquo;A small 3D Christmas cottage portfolio I tried for fun during the
-                holidays &mdash; built to run smoothly on normal laptops.&rdquo;
+                &ldquo;A small 3D rooftop portfolio I tried for fun during the holidays &mdash;
+                built to run smoothly on normal laptops.&rdquo;
               </p>
             </div>
 
@@ -242,42 +841,12 @@ export default function App() {
           </section>
         )}
 
-        {section === 'skills' && (
-          <section className="island-panel">
-            <span className="panel-eyebrow">Skills &middot; Honest Stack</span>
-            <h2 className="panel-title">Core vs. AI-Assisted</h2>
-            <p className="panel-sub">
-              Clear split between what I write directly and the tools used while shipping
-              hackathon and learning builds with AI.
-            </p>
-
-            <div className="skill-group">
-              <div className="skill-group-head">Core Foundations (Write Directly)</div>
-              <div className="chip-wrap">
-                {CORE_SKILLS.map((s) => (
-                  <span className="chip core" key={s.name}>
-                    {s.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="skill-group">
-              <div className="skill-group-head">Project Stack (AI-Assisted Workflows)</div>
-              <div className="chip-wrap">
-                {PROJECT_STACK.map((s) => (
-                  <span className="chip" key={s.name}>
-                    {s.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
         {section === 'projects' && (
-          <section className="island-panel wide">
-            <span className="panel-eyebrow">Projects &middot; Selected Work</span>
+          <section className="rooftop-panel wide">
+            <div className="panel-top-row">
+              <span className="panel-eyebrow">Laptop &middot; Selected Work</span>
+              <span className="panel-done-chip">✓ +20% BUILT</span>
+            </div>
             <h2 className="panel-title">Projects &amp; Experiments</h2>
             <p className="panel-sub">
               Intermediate builds using AI responsibly — ProofAnchor is actively in progress.
@@ -332,9 +901,48 @@ export default function App() {
           </section>
         )}
 
+        {section === 'skills' && (
+          <section className="rooftop-panel">
+            <div className="panel-top-row">
+              <span className="panel-eyebrow">Skills Crate &middot; Honest Stack</span>
+              <span className="panel-done-chip">✓ +20% BUILT</span>
+            </div>
+            <h2 className="panel-title">Core vs. AI-Assisted</h2>
+            <p className="panel-sub">
+              Clear split between what I write directly and the tools used while shipping
+              hackathon and learning builds with AI.
+            </p>
+
+            <div className="skill-group">
+              <div className="skill-group-head">Core Foundations (Write Directly)</div>
+              <div className="chip-wrap">
+                {CORE_SKILLS.map((s) => (
+                  <span className="chip core" key={s.name}>
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="skill-group">
+              <div className="skill-group-head">Project Stack (AI-Assisted Workflows)</div>
+              <div className="chip-wrap">
+                {PROJECT_STACK.map((s) => (
+                  <span className="chip" key={s.name}>
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {section === 'journey' && (
-          <section className="island-panel wide">
-            <span className="panel-eyebrow">Journey &middot; Roles &amp; Wins</span>
+          <section className="rooftop-panel wide">
+            <div className="panel-top-row">
+              <span className="panel-eyebrow">Trophy Stand &middot; Roles &amp; Wins</span>
+              <span className="panel-done-chip">✓ +20% BUILT</span>
+            </div>
             <h2 className="panel-title">Journey &amp; Highlights</h2>
             <div className="journey-list">
               {JOURNEY.map((j) => (
@@ -356,8 +964,11 @@ export default function App() {
         )}
 
         {section === 'certs' && (
-          <section className="island-panel wide">
-            <span className="panel-eyebrow">Academics &amp; Certs</span>
+          <section className="rooftop-panel wide">
+            <div className="panel-top-row">
+              <span className="panel-eyebrow">Bookshelf &middot; Academics</span>
+              <span className="panel-done-chip">✓ +20% BUILT</span>
+            </div>
             <h2 className="panel-title">Education &amp; Certs</h2>
             <p className="panel-sub">
               GDG on Campus SJEC Tech Team &middot; Nucleus SJEC Member &middot; 1,019 LinkedIn Followers
@@ -430,8 +1041,11 @@ export default function App() {
         )}
 
         {section === 'contact' && (
-          <section className="island-panel">
-            <span className="panel-eyebrow">Contact &middot; Say Hello</span>
+          <section className="rooftop-panel">
+            <div className="panel-top-row">
+              <span className="panel-eyebrow">Mailbox &middot; Say Hello</span>
+              <span className="panel-done-chip">✓ +20% BUILT</span>
+            </div>
             <h2 className="panel-title">Let&rsquo;s build &amp; learn together</h2>
             <p className="panel-sub">
               Open to internships, hackathon teams, GDG collaborations, and learning
@@ -471,7 +1085,69 @@ export default function App() {
         )}
       </main>
 
-      <div className="drag-hint">CLICK GIFTS OR ADITHYA &middot; DRAG &middot; SCROLL</div>
+      {nearPrompt && section === 'home' && (
+        <button
+          type="button"
+          className="interact-prompt"
+          onClick={() => setInteractTrigger((k) => k + 1)}
+        >
+          <span className="key-cap">E</span> {nearPrompt.prompt}
+        </button>
+      )}
+
+      {section === 'home' && (
+        <>
+          <div className="mobile-pad" aria-label="Touch controls">
+            <div className="pad-row">
+              <button
+                type="button"
+                onPointerDown={() => { touchMoveRef.current.z = -1; }}
+                onPointerUp={() => { touchMoveRef.current.z = 0; }}
+                onPointerLeave={() => { touchMoveRef.current.z = 0; }}
+              >
+                ▲
+              </button>
+            </div>
+            <div className="pad-row">
+              <button
+                type="button"
+                onPointerDown={() => { touchMoveRef.current.x = -1; }}
+                onPointerUp={() => { touchMoveRef.current.x = 0; }}
+                onPointerLeave={() => { touchMoveRef.current.x = 0; }}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => { touchMoveRef.current.z = 1; }}
+                onPointerUp={() => { touchMoveRef.current.z = 0; }}
+                onPointerLeave={() => { touchMoveRef.current.z = 0; }}
+              >
+                ▼
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => { touchMoveRef.current.x = 1; }}
+                onPointerUp={() => { touchMoveRef.current.x = 0; }}
+                onPointerLeave={() => { touchMoveRef.current.x = 0; }}
+              >
+                ▶
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="mobile-jump-btn"
+            onClick={() => setTouchJumpTrigger((k) => k + 1)}
+          >
+            JUMP
+          </button>
+        </>
+      )}
+
+      <div className="drag-hint">
+        WASD MOVE &middot; SPACE JUMP &middot; E OPEN &middot; Q QUESTS &middot; CLICK DOOR / CAT / VISITORS
+      </div>
 
       <nav className="bottom-dock" aria-label="Portfolio navigation">
         <button
@@ -483,16 +1159,20 @@ export default function App() {
           <ChevronLeft size={14} /> Previous
         </button>
 
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`dock-item ${section === s.id ? 'active' : ''}`}
-            onClick={() => setSection(s.id)}
-          >
-            {s.label}
-          </button>
-        ))}
+        {SECTIONS.map((s) => {
+          const isDone = completedModules.includes(s.id);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={`dock-item ${section === s.id ? 'active' : ''}`}
+              onClick={() => navigateSection(s.id)}
+            >
+              {isDone && <span className="dock-check-dot" aria-hidden="true" />}
+              {s.label}
+            </button>
+          );
+        })}
 
         <button
           type="button"
@@ -507,6 +1187,50 @@ export default function App() {
       <ProjectModal
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
+      />
+
+      <NeighborHomeModal
+        open={activePlace === 'neighbor'}
+        onClose={() => setActivePlace(null)}
+        energy={energy}
+        psBestScore={psBestScore}
+        onKnock={() => {
+          sound.knock();
+          setKnockTrigger((k) => k + 1);
+          showToast('KNOCK KNOCK! "Come on in!" 🚪');
+        }}
+        onMeal={handleMeal}
+        onPsFinish={handlePsFinish}
+        onChannelChange={(name) => {
+          sound.beep(520, 0.05, 'triangle', 0.04);
+          showToast(`TV → ${name}`);
+        }}
+      />
+
+      <SupermarketModal
+        open={activePlace === 'market'}
+        onClose={() => setActivePlace(null)}
+        coins={coins}
+        inventory={inventory}
+        onBuy={handleBuyItem}
+      />
+
+      <FetchBoxModal
+        open={activePlace === 'fetchbox'}
+        onClose={() => setActivePlace(null)}
+        coins={coins}
+        inventory={inventory}
+        onBuy={handleBuyItem}
+      />
+
+      <BagModal
+        open={activePlace === 'bag'}
+        onClose={() => setActivePlace(null)}
+        coins={coins}
+        energy={energy}
+        inventory={inventory}
+        onConsume={handleConsumeItem}
+        onOpenPlace={(p) => handleWorldInteract(p)}
       />
 
       {selectedCert && (
@@ -524,7 +1248,7 @@ export default function App() {
                 type="button"
                 className="top-icon-btn"
                 onClick={() => setSelectedCert(null)}
-                aria-label="Close certificate"
+                aria-label="Close preview"
               >
                 <X size={16} />
               </button>
@@ -532,9 +1256,253 @@ export default function App() {
             <h3 className="modal-title">{selectedCert.title}</h3>
             <img
               src={selectedCert.image}
-              alt={`${selectedCert.title} certificate`}
+              alt={`${selectedCert.title}`}
               className="cert-preview-img"
             />
+          </div>
+        </div>
+      )}
+
+      {showSimpleView && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Simple Portfolio View"
+          onClick={() => setShowSimpleView(false)}
+        >
+          <div className="modal-panel simple-portfolio-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-topbar">
+              <span className="panel-eyebrow">RECRUITER VIEW &middot; SINGLE PAGE</span>
+              <button
+                type="button"
+                className="top-icon-btn"
+                onClick={() => setShowSimpleView(false)}
+                aria-label="Close simple portfolio"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="simple-hero">
+              <img src={PROFILE.avatar} alt={PROFILE.fullName} className="simple-avatar" />
+              <div>
+                <h2 className="modal-title" style={{ marginTop: 0 }}>{PROFILE.fullName}</h2>
+                <p className="simple-role">{PROFILE.role}</p>
+                <p className="simple-loc">{PROFILE.college} &middot; {PROFILE.location}</p>
+              </div>
+            </div>
+
+            <p className="modal-desc">{PROFILE.heroSummary}</p>
+
+            <div className="contact-btns" style={{ marginTop: '0.9rem' }}>
+              <a href={`mailto:${PROFILE.email}`} className="contact-pill primary">
+                <Mail size={14} /> {PROFILE.email}
+              </a>
+              <a href={PROFILE.linkedin} target="_blank" rel="noreferrer" className="contact-pill">
+                <Linkedin size={14} /> LinkedIn
+              </a>
+              <a href={PROFILE.github} target="_blank" rel="noreferrer" className="contact-pill">
+                <Github size={14} /> GitHub
+              </a>
+            </div>
+
+            <div className="simple-section">
+              <div className="skill-group-head">Core Foundations (Write Directly)</div>
+              <div className="chip-wrap">
+                {CORE_SKILLS.map((s) => (
+                  <span className="chip core" key={s.name}>{s.name}</span>
+                ))}
+              </div>
+              <div className="skill-group-head" style={{ marginTop: '0.9rem' }}>
+                Project Stack (AI-Assisted Workflows)
+              </div>
+              <div className="chip-wrap">
+                {PROJECT_STACK.map((s) => (
+                  <span className="chip" key={s.name}>{s.name}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="simple-section">
+              <div className="skill-group-head">Projects ({PROJECTS.length})</div>
+              <div className="mini-project-list">
+                {PROJECTS.map((p) => (
+                  <article className="mini-project-card" key={p.id}>
+                    <div className="mini-project-top">
+                      <h3 className="mini-project-title">{p.title}</h3>
+                      {p.status && <span className="wip-badge">{p.status}</span>}
+                    </div>
+                    <p className="mini-project-desc">{p.tagline}</p>
+                    <div className="mini-project-foot">
+                      <span className="mini-mode">{p.buildMode}</span>
+                      <a href={p.githubUrl} target="_blank" rel="noreferrer" className="mini-link">
+                        GitHub <ArrowUpRight size={12} />
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <div className="simple-section">
+              <div className="skill-group-head">Journey &amp; Roles</div>
+              <div className="journey-list">
+                {JOURNEY.map((j) => (
+                  <article key={j.title} className={`journey-card ${j.featured ? 'gold' : ''}`}>
+                    <div className="journey-meta">
+                      <span>{j.tag}</span>
+                      <span>{j.date}</span>
+                    </div>
+                    <h3>{j.title}</h3>
+                    <div className="journey-org">{j.org}</div>
+                    <p className="journey-detail">{j.detail}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <div className="simple-section">
+              <div className="skill-group-head">Education</div>
+              <div className="edu-grid">
+                {EDUCATION.map((e) => (
+                  <div className="edu-card" key={e.degree}>
+                    <strong>{e.degree}</strong>
+                    <span>{e.school}</span>
+                    <small>{e.period}{e.score ? ` · ${e.score}` : ''}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="simple-section">
+              <div className="skill-group-head">Certificates &amp; Award Photo</div>
+              <div className="cert-grid">
+                {CERTIFICATIONS.map((c) => (
+                  <div className="cert-item" key={c.title}>
+                    <Award size={14} style={{ color: '#fde68a', marginBottom: 4 }} />
+                    <strong>{c.title}</strong>
+                    <span>{c.issuer}</span>
+                    {c.image && (
+                      <button
+                        type="button"
+                        className="mini-link"
+                        style={{ marginTop: 6 }}
+                        onClick={() => setSelectedCert(c)}
+                      >
+                        View Certificate <ArrowUpRight size={11} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="award-photo-card"
+                style={{ marginTop: '0.7rem' }}
+                onClick={() =>
+                  setSelectedCert({
+                    title: 'IDEASPARK 2026 — Team MORTAL',
+                    issuer: 'St. Joseph Engineering College, Mangaluru',
+                    image: './ideaspark-2026-winner.jpg',
+                  })
+                }
+              >
+                <img
+                  src="./ideaspark-2026-winner.jpg"
+                  alt="IDEASPARK 2026 winning moment with Team MORTAL at SJEC"
+                  className="award-photo-thumb"
+                />
+                <div className="award-photo-meta">
+                  <strong>IDEASPARK 2026 — Team MORTAL</strong>
+                  <span>Click to enlarge photo ↗</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {endingOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Deploy Shipped Celebration"
+          onClick={() => setEndingOpen(false)}
+        >
+          <div className="modal-panel ending-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-topbar">
+              <span className="panel-eyebrow">
+                <Sparkles size={12} style={{ display: 'inline', marginRight: 5, verticalAlign: '-1px' }} />
+                BUILD 100% &middot; ALL 5 STATIONS ONLINE
+              </span>
+              <button
+                type="button"
+                className="top-icon-btn"
+                onClick={() => setEndingOpen(false)}
+                aria-label="Close ending card"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <h2 className="ending-title">DEPLOY SHIPPED! 2027</h2>
+            <p className="modal-desc">
+              Fireworks are lighting up the rooftop — thanks for exploring every station of
+              Adithya&rsquo;s late-night portfolio.
+            </p>
+
+            <div className="ending-stats">
+              <div>
+                <small>BUILD</small>
+                <strong>100%</strong>
+              </div>
+              <div>
+                <small>DEV GEMS</small>
+                <strong>{gemsCount}/{TOTAL_GEMS}</strong>
+              </div>
+              <div>
+                <small>CAT PETS</small>
+                <strong>{catPets}</strong>
+              </div>
+            </div>
+
+            <div className="share-box">
+              <label htmlFor="share-caption-input" className="skill-group-head">
+                <Share2 size={12} style={{ display: 'inline', marginRight: 5, verticalAlign: '-1px' }} />
+                Share on LinkedIn (Editable Caption)
+              </label>
+              <textarea
+                id="share-caption-input"
+                rows={4}
+                className="share-textarea"
+                value={shareCaption}
+                onChange={(e) => setShareCaption(e.target.value)}
+              />
+              <button type="button" className="contact-pill primary" onClick={handleCopyCaption}>
+                {captionCopied ? <Check size={14} /> : <Copy size={14} />}
+                {captionCopied ? 'Copied Caption!' : 'Copy Share Caption'}
+              </button>
+            </div>
+
+            <div className="modal-actions">
+              <a href={`mailto:${PROFILE.email}`} className="contact-pill">
+                <Mail size={14} /> Email
+              </a>
+              <a href={PROFILE.linkedin} target="_blank" rel="noreferrer" className="contact-pill">
+                <Linkedin size={14} /> LinkedIn
+              </a>
+              <a href={PROFILE.github} target="_blank" rel="noreferrer" className="contact-pill">
+                <Github size={14} /> GitHub
+              </a>
+              <button type="button" className="contact-pill" onClick={() => setEndingOpen(false)}>
+                Keep Exploring
+              </button>
+              <button type="button" className="contact-pill danger" onClick={handleResetProgress}>
+                <RotateCcw size={14} /> Play Again / Reset
+              </button>
+            </div>
           </div>
         </div>
       )}
