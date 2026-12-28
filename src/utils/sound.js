@@ -3,12 +3,14 @@ class RooftopSound {
   constructor() {
     this.ctx = null;
     this.muted = true;
+    this.userMuted = false;
     this.rainNode = null;
     this.rainGain = null;
   }
 
   toggle(rainWanted = true) {
     this.muted = !this.muted;
+    this.userMuted = this.muted;
     if (!this.muted) {
       this.ensure();
       if (rainWanted) this.startRain();
@@ -27,8 +29,8 @@ class RooftopSound {
     }
   }
 
-  ensure() {
-    if (this.muted) return null;
+  ensure(forceGesture = false) {
+    if (this.muted && !(forceGesture && !this.userMuted)) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -115,21 +117,70 @@ class RooftopSound {
     this.beep(scale[step % scale.length], 0.15, 'triangle', 0.06);
   }
 
+  // Realistic cute formant-filtered cat "mee-oww!" — plays on direct cat click unless explicitly muted
   meow() {
-    const ctx = this.ensure();
+    const ctx = this.ensure(true);
     if (!ctx) return;
+    const now = ctx.currentTime;
+    const scale = 0.94 + Math.random() * 0.14;
+    const dur = 0.5;
+
+    // Vocal chord fundamental (rich sawtooth) + subtle gentle pitch vibrato
     const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(520, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(790, ctx.currentTime + 0.08);
-    osc.frequency.exponentialRampToValueAtTime(430, ctx.currentTime + 0.22);
-    g.gain.setValueAtTime(0.055, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(460 * scale, now);
+    osc.frequency.exponentialRampToValueAtTime(790 * scale, now + 0.1);
+    osc.frequency.exponentialRampToValueAtTime(860 * scale, now + 0.2);
+    osc.frequency.exponentialRampToValueAtTime(590 * scale, now + 0.36);
+    osc.frequency.exponentialRampToValueAtTime(410 * scale, now + dur);
+
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    vib.type = 'sine';
+    vib.frequency.value = 6.2;
+    vibGain.gain.value = 14;
+    vib.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    // Sweeping formant filter ("ee" -> "aa" -> "oo") for authentic feline sound
+    const formant = ctx.createBiquadFilter();
+    formant.type = 'bandpass';
+    formant.Q.value = 3.2;
+    formant.frequency.setValueAtTime(1750, now);
+    formant.frequency.exponentialRampToValueAtTime(1250, now + 0.22);
+    formant.frequency.exponentialRampToValueAtTime(680, now + dur);
+
+    // Warm fundamental reinforcement
+    const sub = ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(460 * scale, now);
+    sub.frequency.exponentialRampToValueAtTime(790 * scale, now + 0.1);
+    sub.frequency.exponentialRampToValueAtTime(860 * scale, now + 0.2);
+    sub.frequency.exponentialRampToValueAtTime(410 * scale, now + dur);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.075, now + 0.05);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.18, now + 0.06);
+    master.gain.setValueAtTime(0.15, now + 0.22);
+    master.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.03);
+
+    osc.connect(formant);
+    formant.connect(master);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    master.connect(ctx.destination);
+
+    osc.start(now);
+    sub.start(now);
+    vib.start(now);
+    osc.stop(now + dur + 0.05);
+    sub.stop(now + dur + 0.05);
+    vib.stop(now + dur + 0.05);
   }
 
   unlock() {
