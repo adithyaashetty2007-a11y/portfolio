@@ -35,14 +35,13 @@ export const MARQUEE_ITEMS = [
   'SAHYADRI HACKATHON',
   'ORBIT ’26',
   'SMART INDIA HACKATHON',
-  'CS50W · HARVARDX',
 ];
 
 export const STATS = [
   { num: '2029', label: 'B.E. CSE', sub: 'SJEC Mangaluru · Sem III' },
   { num: 'GDG', label: 'TECH TEAM', sub: 'GDG SJEC & Nucleus Member' },
   { num: '1K+', label: 'LINKEDIN', sub: '1,019 Followers' },
-  { num: '06', label: 'CERTIFICATES', sub: 'CS50W · Cloud · Replit' },
+  { num: '05', label: 'CERTIFICATES', sub: 'Google Cloud · Replit · Neo4j' },
 ];
 
 export const PROJECT_CATEGORIES = [
@@ -314,7 +313,6 @@ export const EDUCATION = [
 ];
 
 export const CERTIFICATIONS = [
-  { title: "CS50's Web Programming (CS50W)", issuer: 'HarvardX · edX' },
   { title: 'Introduction to Generative AI', issuer: 'Google Cloud' },
   { title: '2-Day Generative AI Mastermind', issuer: 'Outskill' },
   { title: 'AI Tools & Claude Workshop', issuer: 'be10x' },
