@@ -41,7 +41,6 @@ import {
   BagModal,
   FetchBoxModal,
   HowToPlayModal,
-  NeighborHomeModal,
   SupermarketModal,
 } from './components/WorldModals.jsx';
 import { sound } from './utils/sound.js';
@@ -154,8 +153,9 @@ export default function App() {
   const [visitedFriend, setVisitedFriend] = useState(initialSave.visitedFriend);
   const [nightShiftDone, setNightShiftDone] = useState(initialSave.nightShiftDone);
   const [sleptInBed, setSleptInBed] = useState(initialSave.sleptInBed);
-  const [insideHome, setInsideHome] = useState(false);
+  const [indoorRoom, setIndoorRoom] = useState(null); // null | 'myhome' | 'friend'
   const [isSleeping, setIsSleeping] = useState(false);
+  const insideHome = Boolean(indoorRoom);
   const [currentZone, setCurrentZone] = useState('home');
   const [sleepyTrigger, setSleepyTrigger] = useState(0);
   const [wakeTrigger, setWakeTrigger] = useState(0);
@@ -334,7 +334,12 @@ export default function App() {
         setVisitedFriend(true);
         sound.knock();
         setKnockTrigger((k) => k + 1);
-        showToast("KNOCK KNOCK! FRIEND'S HOME OPENED 🚪");
+        setSection('home');
+        setPlayMode(true);
+        setIndoorRoom('friend');
+        setIsSleeping(false);
+        showToast("KNOCK KNOCK! Inside Friend's Home — PS, TV & Food! 🎮", 3600);
+        return;
       } else if (target === 'market') {
         sound.beep(520, 0.07, 'triangle', 0.045);
         showToast('WELCOME TO 24/7 MINI SUPERMARKET 🛍️');
@@ -345,12 +350,12 @@ export default function App() {
         sound.doorOpen();
         setSection('home');
         setPlayMode(true);
-        setInsideHome(true);
+        setIndoorRoom('myhome');
         setIsSleeping(false);
         showToast(
           sleepyReady
-            ? 'INSIDE HOME · Walk to the big bed to sleep 😴'
-            : 'INSIDE HOME · Kitchen, Big Bed & Cat Mat! 🏠',
+            ? 'INSIDE MY HOME · Walk to the big bed to sleep 😴'
+            : 'INSIDE MY HOME · Kitchen, Big Bed & Cat Mat! 🏠',
           3600
         );
         return;
@@ -361,7 +366,7 @@ export default function App() {
   );
 
   const handleIndoorAction = useCallback(
-    (target) => {
+    (target, extra) => {
       if (target === 'bed') {
         if (!isSleeping) {
           setIsSleeping(true);
@@ -372,7 +377,7 @@ export default function App() {
           showToast('GOODNIGHT! Sleeping in the big bed · Cat on mat 🌙', 3800);
         } else {
           setIsSleeping(false);
-          setInsideHome(false);
+          setIndoorRoom(null);
           setTheme('day');
           setRainOn(false);
           sound.setRain(false);
@@ -395,8 +400,24 @@ export default function App() {
       } else if (target === 'exit') {
         sound.doorOpen();
         setIsSleeping(false);
-        setInsideHome(false);
+        setIndoorRoom(null);
         showToast('Stepped back out to your rooftop! 👋');
+      } else if (target === 'tv') {
+        sound.beep(520, 0.05, 'triangle', 0.04);
+        showToast(`TV → ${extra}`);
+      } else if (target === 'ps') {
+        setCoins((c) => c + 15);
+        setPsBestScore((best) => Math.max(best, Number(extra) || 0));
+        sound.victory();
+        showToast(`PS MATCH! SCORE ${extra} · +15 COINS 🎮`, 3200);
+      } else if (target === 'dining') {
+        setEnergy(100);
+        sound.nom();
+        showToast(`${String(extra).toUpperCase()} served at the table! Energy → 100% 🍽️`);
+      } else if (target === 'friend_exit') {
+        sound.doorOpen();
+        setIndoorRoom(null);
+        showToast('Stepped back outside onto West Terrace! 👋');
       }
     },
     [isSleeping, showToast]
@@ -497,11 +518,11 @@ export default function App() {
       setQuestOpen(false);
       setPlayMode(true);
       setSection('home');
-      if (target === 'myhome') {
-        handleWorldInteract('myhome');
+      if (target === 'myhome' || target === 'neighbor') {
+        handleWorldInteract(target);
         return;
       }
-      setInsideHome(false);
+      setIndoorRoom(null);
       setIsSleeping(false);
       setTeleportTarget((prev) => ({ target, seq: prev.seq + 1 }));
       handleWorldInteract(target);
@@ -538,7 +559,7 @@ export default function App() {
     setVisitedFriend(false);
     setNightShiftDone(false);
     setSleptInBed(false);
-    setInsideHome(false);
+    setIndoorRoom(null);
     setIsSleeping(false);
     setTheme('day');
     setRainOn(false);
@@ -660,7 +681,7 @@ export default function App() {
           onFirework={handleFirework}
           onAvatarClick={handleAvatarClick}
           onIndoorAction={handleIndoorAction}
-          insideHome={insideHome}
+          indoorRoom={indoorRoom}
           isSleeping={isSleeping}
           sleepyReady={sleepyReady}
           sleepyTrigger={sleepyTrigger}
@@ -695,11 +716,11 @@ export default function App() {
             onClick={() => {
               sound.doorOpen();
               setIsSleeping(false);
-              setInsideHome(false);
+              setIndoorRoom(null);
               showToast('Back out on your rooftop!');
             }}
           >
-            <ArrowLeft size={13} /> Rooftop
+            <ArrowLeft size={13} /> {indoorRoom === 'friend' ? 'Outside' : 'Rooftop'}
           </button>
         )}
 
@@ -1365,7 +1386,9 @@ export default function App() {
       )}
 
       <div className="drag-hint">
-        {insideHome
+        {indoorRoom === 'friend'
+          ? 'WASD WALK · E OR CLICK TV / PLAYSTATION / DINING TABLE / EXIT'
+          : indoorRoom === 'myhome'
           ? 'WASD WALK · E OR CLICK BIG BED / CAT MAT / FRIDGE / STOVE / EXIT'
           : 'WASD MOVE · SPACE JUMP · E OPEN · Q QUESTS · CLICK DOOR / CAT / VISITORS'}
       </div>
@@ -1408,24 +1431,6 @@ export default function App() {
       <ProjectModal
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
-      />
-
-      <NeighborHomeModal
-        open={activePlace === 'neighbor'}
-        onClose={() => setActivePlace(null)}
-        energy={energy}
-        psBestScore={psBestScore}
-        onKnock={() => {
-          sound.knock();
-          setKnockTrigger((k) => k + 1);
-          showToast('KNOCK KNOCK! "Come on in!" 🚪');
-        }}
-        onMeal={handleMeal}
-        onPsFinish={handlePsFinish}
-        onChannelChange={(name) => {
-          sound.beep(520, 0.05, 'triangle', 0.04);
-          showToast(`TV → ${name}`);
-        }}
       />
 
       <SupermarketModal

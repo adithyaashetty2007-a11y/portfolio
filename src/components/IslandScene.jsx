@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createHomeInterior } from './homeInterior3D.js';
+import { createFriendHome } from './friendHome3D.js';
 
 export const ROOFTOP_VIEWS = {
   home: {
@@ -674,7 +675,7 @@ export default function IslandScene({
   onFirework,
   onAvatarClick,
   onIndoorAction,
-  insideHome = false,
+  indoorRoom = null,
   isSleeping = false,
   sleepyReady = false,
   sleepyTrigger = 0,
@@ -697,7 +698,7 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
-    insideHome,
+    indoorRoom,
     isSleeping,
     sleepyReady,
     onPropClick,
@@ -722,7 +723,7 @@ export default function IslandScene({
     rainOn,
     lowPower,
     modalOpen,
-    insideHome,
+    indoorRoom,
     isSleeping,
     sleepyReady,
     onPropClick,
@@ -966,21 +967,24 @@ export default function IslandScene({
 
     const nhMat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 1.15), lambert(0x16a34a));
     nhMat.position.set(-11.05, 0.08, 2.25);
-    const nhSignTex = makeSignTexture("FRIEND'S HOME", '#1e1b2e', '#fde68a', '#fbbf24', 512, 140, 56);
-    const nhSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.62, 2.35),
+    // Single elevated FRIEND'S HOME signboard mounted cleanly above roof peak (zero clipping/overlap!)
+    const nhSignTex = makeSignTexture("FRIEND'S HOME", '#1e1b2e', '#fde68a', '#fbbf24', 560, 140, 48);
+    const nhSignGroup = new THREE.Group();
+    const nhSignBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(2.65, 0.62, 0.14),
       new THREE.MeshBasicMaterial({ map: nhSignTex })
     );
-    nhSign.position.set(-11.35, 3.12, 2.0);
-    // Double-sided readability from front camera too
-    const nhSignFront = new THREE.Mesh(
-      new THREE.BoxGeometry(2.15, 0.56, 0.12),
-      new THREE.MeshBasicMaterial({ map: nhSignTex })
-    );
-    nhSignFront.position.set(-12.6, 3.05, 4.18);
+    nhSignBoard.position.y = 4.68;
+    const nhPostL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), lambert(0x334155));
+    nhPostL.position.set(-0.92, 3.92, 0);
+    const nhPostR = nhPostL.clone();
+    nhPostR.position.x = 0.92;
+    nhSignGroup.add(nhSignBoard, nhPostL, nhPostR);
+    nhSignGroup.position.set(-12.85, 0, 2.0);
+    nhSignGroup.rotation.y = 0.48;
     const nhRing = addGlowRing(westTerrace, 0.92, 0xfbbf24, 0.08);
     nhRing.position.set(-10.55, 0.08, 2.25);
-    neighborHomeGroup.add(nhBody, nhRoof, nhChim, nhWinFront, nhWinSide, nhDoorIn, nhDoorPivot, nhMat, nhSign, nhSignFront);
+    neighborHomeGroup.add(nhBody, nhRoof, nhChim, nhWinFront, nhWinSide, nhDoorIn, nhDoorPivot, nhMat, nhSignGroup);
     westTerrace.add(neighborHomeGroup);
     // Plant on west terrace
     const wPot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 7), lambert(0xb45309));
@@ -1158,17 +1162,29 @@ export default function IslandScene({
       shack.add(a);
     }
 
+    // Two cleanly separated roof signs: "MY HOME" (left) and "2027" (right) — zero overlap!
+    const myHomeTex = makeSignTexture('MY HOME', '#1e1b2e', '#fde68a', '#c084fc', 420, 140, 62);
+    const myHomeSign = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.62, 0.14),
+      new THREE.MeshBasicMaterial({ map: myHomeTex })
+    );
+    myHomeSign.position.set(-1.55, 3.55, 0.45);
+    const mhPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), lambert(0x475569));
+    mhPoleL.position.set(-2.15, 3.15, 0.45);
+    const mhPoleR = mhPoleL.clone();
+    mhPoleR.position.x = -0.95;
+
     const neonTex = makeSignTexture('2027', '#111827', '#fef08a', '#38bdf8', 512, 160, 96);
     const neonSign = new THREE.Mesh(
-      new THREE.BoxGeometry(2.65, 0.85, 0.14),
+      new THREE.BoxGeometry(2.15, 0.72, 0.14),
       new THREE.MeshBasicMaterial({ map: neonTex })
     );
-    neonSign.position.set(0, 3.62, 0.15);
-    const signPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), lambert(0x475569));
-    signPoleL.position.set(-0.95, 3.18, 0.15);
+    neonSign.position.set(1.05, 3.55, 0.2);
+    const signPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), lambert(0x475569));
+    signPoleL.position.set(0.35, 3.15, 0.2);
     const signPoleR = signPoleL.clone();
-    signPoleR.position.x = 0.95;
-    shack.add(neonSign, signPoleL, signPoleR);
+    signPoleR.position.x = 1.75;
+    shack.add(myHomeSign, mhPoleL, mhPoleR, neonSign, signPoleL, signPoleR);
 
     const shackLight = new THREE.PointLight(0xffb86b, 2.2, 12, 1.5);
     shackLight.position.set(0, 2.1, 2.2);
@@ -1383,12 +1399,31 @@ export default function IslandScene({
       { obj: indoor.stoveGroup, ring: indoor.stoveRing, target: 'stove', prompt: 'BREW WARM CHAI', px: -1.35, pz: -1.35, radius: 1.45 },
       { obj: indoor.exitGroup, ring: indoor.exitRing, target: 'exit', prompt: 'EXIT TO ROOFTOP', px: -0.35, pz: 2.65, radius: 1.4 },
     ];
-    let indoorCatHopY = 0;
-    let indoorCatHopVel = 0;
-    let indoorCatBubbleTimer = 0;
-    let indoorHeading = Math.PI;
-    let indoorWalkPhase = 0;
-    let prevInsideHome = Boolean(stateRef.current.insideHome);
+    // ─── REAL 3D CUTAWAY FRIEND'S HOME (Big TV, PlayStation, Couch, Dining Table) ───
+    const friendHost = createVisitor({
+      shirtHex: 0xa78bfa,
+      hairHex: 0x1c1721,
+      msg: 'Welcome! Play PS or eat! 🎮',
+      prop: 'cup',
+    });
+    const friendHome = createFriendHome(friendHost);
+    const friendAdithya = createAdithyaCharacter();
+    friendAdithya.guy.position.set(-0.2, 0.06, 1.85);
+    friendAdithya.guy.rotation.y = Math.PI;
+    friendAdithya.bubble.visible = false;
+    friendHome.root.add(friendAdithya.guy);
+    scene.add(friendHome.root);
+
+    const friendProps = [
+      { obj: friendHome.tvGroup, ring: friendHome.tvRing, target: 'tv', prompt: 'WATCH TV · SWITCH CHANNEL', px: -2.95, pz: -1.4, radius: 1.65 },
+      { obj: friendHome.psGroup, ring: friendHome.psRing, target: 'ps', prompt: 'PLAY PLAYSTATION (+15 COINS)', px: -0.95, pz: -1.4, radius: 1.55 },
+      { obj: friendHome.dineGroup, ring: friendHome.dineRing, target: 'dining', prompt: 'EAT LUNCH / DINNER (100%)', px: 2.45, pz: 0.58, radius: 1.75 },
+      { obj: friendHome.exitGroup, ring: friendHome.exitRing, target: 'friend_exit', prompt: 'EXIT TO WEST TERRACE', px: -0.2, pz: 2.65, radius: 1.4 },
+    ];
+    let friendHeading = Math.PI;
+    let friendWalkPhase = 0;
+    let prevIndoorRoom = stateRef.current.indoorRoom;
+    let mealFlip = 0;
 
     // ─── COZY NEIGHBORHOOD HOUSES AROUND THE ROOFTOP (5 scenic background islands) ───
     const neighborSpecs = [
@@ -1646,13 +1681,43 @@ export default function IslandScene({
       }
     };
 
+    let indoorCatHopY = 0;
+    let indoorCatHopVel = 0;
+    let indoorCatBubbleTimer = 0;
+    let indoorHeading = Math.PI;
+    let indoorWalkPhase = 0;
+
     const triggerInteract = () => {
       if (!activeNearTarget) return;
-      if (stateRef.current.insideHome) {
+      if (stateRef.current.indoorRoom === 'myhome') {
         if (activeNearTarget === 'catmat') {
           indoorCatHopVel = 0.12;
           indoorCat.bubble.visible = true;
           indoorCatBubbleTimer = 2.6;
+        }
+        stateRef.current.onIndoorAction?.(activeNearTarget);
+        return;
+      }
+      if (stateRef.current.indoorRoom === 'friend') {
+        if (activeNearTarget === 'tv') {
+          const ch = friendHome.cycleTv();
+          stateRef.current.onIndoorAction?.('tv', ch);
+          return;
+        }
+        if (activeNearTarget === 'ps') {
+          const score = 12 + Math.floor(Math.random() * 19);
+          friendHome.showPsMatchOnTv(score);
+          friendHost.hopVel = 0.12;
+          friendHost.bubble.visible = true;
+          friendHost.bubbleTimer = 2.8;
+          stateRef.current.onIndoorAction?.('ps', score);
+          return;
+        }
+        if (activeNearTarget === 'dining') {
+          const mealName = mealFlip % 2 === 0 ? 'Lunch' : 'Dinner';
+          mealFlip += 1;
+          stateRef.current.onIndoorAction?.('dining', mealName);
+          return;
         }
         stateRef.current.onIndoorAction?.(activeNearTarget);
         return;
@@ -1738,7 +1803,7 @@ export default function IslandScene({
         clickNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         clickNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(clickNdc, camera);
-        if (stateRef.current.insideHome) {
+        if (stateRef.current.indoorRoom === 'myhome') {
           for (const p of indoorProps) {
             if (raycaster.intersectObject(p.obj, true).length > 0) {
               if (p.target === 'catmat') {
@@ -1748,6 +1813,39 @@ export default function IslandScene({
               }
               stateRef.current.onIndoorAction?.(p.target);
               break;
+            }
+          }
+          isDragging = false;
+          return;
+        }
+        if (stateRef.current.indoorRoom === 'friend') {
+          if (raycaster.intersectObject(friendHost.group, true).length > 0) {
+            friendHost.hopVel = 0.12;
+            friendHost.bubble.visible = true;
+            friendHost.bubbleTimer = 2.8;
+            stateRef.current.onCustomerClick?.();
+          } else {
+            for (const p of friendProps) {
+              if (raycaster.intersectObject(p.obj, true).length > 0) {
+                if (p.target === 'tv') {
+                  const ch = friendHome.cycleTv();
+                  stateRef.current.onIndoorAction?.('tv', ch);
+                } else if (p.target === 'ps') {
+                  const score = 12 + Math.floor(Math.random() * 19);
+                  friendHome.showPsMatchOnTv(score);
+                  friendHost.hopVel = 0.12;
+                  friendHost.bubble.visible = true;
+                  friendHost.bubbleTimer = 2.8;
+                  stateRef.current.onIndoorAction?.('ps', score);
+                } else if (p.target === 'dining') {
+                  const mealName = mealFlip % 2 === 0 ? 'Lunch' : 'Dinner';
+                  mealFlip += 1;
+                  stateRef.current.onIndoorAction?.('dining', mealName);
+                } else {
+                  stateRef.current.onIndoorAction?.(p.target);
+                }
+                break;
+              }
             }
           }
           isDragging = false;
@@ -1846,17 +1944,19 @@ export default function IslandScene({
         theme: curTheme,
         rainOn: isRain,
         lowPower: isLow,
-        insideHome: isInside,
+        indoorRoom: roomNow,
         isSleeping: sleepingNow,
       } = stateRef.current;
+      const isInside = Boolean(roomNow);
 
-      // Toggle outdoor rooftop vs real 3D cutaway Home Interior!
-      if (isInside !== prevInsideHome) {
-        prevInsideHome = isInside;
+      // Toggle outdoor rooftop vs real 3D cutaway My Home or Friend's Home!
+      if (roomNow !== prevIndoorRoom) {
+        const leftRoom = prevIndoorRoom;
+        prevIndoorRoom = roomNow;
         targetDragAngle = 0;
         targetZoom = 1.0;
         lastNearSent = null;
-        if (isInside) {
+        if (roomNow === 'myhome') {
           indoorAdithya.guy.position.set(-0.35, 0.06, 1.85);
           indoorAdithya.guy.rotation.y = Math.PI;
           indoorHeading = Math.PI;
@@ -1864,6 +1964,16 @@ export default function IslandScene({
           if (stateRef.current.sleepyReady) {
             indoorAdithya.setGreeting('Big bed on the right! 🛏️');
           }
+        } else if (roomNow === 'friend') {
+          friendAdithya.guy.position.set(-0.2, 0.06, 1.85);
+          friendAdithya.guy.rotation.y = Math.PI;
+          friendHeading = Math.PI;
+          friendHost.bubble.visible = true;
+          friendHost.bubbleTimer = 3.2;
+        } else if (leftRoom === 'friend') {
+          adithya.guy.position.set(-10.15, 0.06, 2.25);
+          adithya.guy.rotation.y = Math.PI / 2;
+          playerHeading = Math.PI / 2;
         } else {
           adithya.guy.position.set(-1.52, 0.06, -0.25);
           adithya.guy.rotation.y = 0;
@@ -1879,9 +1989,128 @@ export default function IslandScene({
       sunGroup.visible = !isInside && curTheme === 'day';
       clouds.forEach((cl) => { cl.group.visible = !isInside && (curTheme === 'day' || curTheme === 'dusk'); });
       stars.visible = !isInside;
-      indoor.root.visible = isInside;
+      indoor.root.visible = roomNow === 'myhome';
+      friendHome.root.visible = roomNow === 'friend';
 
-      if (isInside) {
+      if (roomNow === 'friend') {
+        rain.visible = false;
+        scene.background.lerp(new THREE.Color(curTheme === 'day' ? 0x2c3b52 : 0x12182b), 0.08);
+        scene.fog.density += (0.004 - scene.fog.density) * 0.08;
+        hemi.intensity += (1.15 - hemi.intensity) * 0.08;
+        keyLight.intensity += (0.95 - keyLight.intensity) * 0.08;
+
+        let fmx = 0;
+        let fmz = 0;
+        if (!stateRef.current.modalOpen) {
+          if (keys['w'] || keys['arrowup']) fmz -= 1;
+          if (keys['s'] || keys['arrowdown']) fmz += 1;
+          if (keys['a'] || keys['arrowleft']) fmx -= 1;
+          if (keys['d'] || keys['arrowright']) fmx += 1;
+          if (touchMoveRef?.current) {
+            fmx += touchMoveRef.current.x;
+            fmz += touchMoveRef.current.z;
+          }
+        }
+        const fMoving = Math.hypot(fmx, fmz) > 0.05;
+        if (fMoving) {
+          const len = Math.hypot(fmx, fmz);
+          const spd = (keys['shift'] ? 4.8 : 3.4) * dt;
+          const cx = friendAdithya.guy.position.x;
+          const cz = friendAdithya.guy.position.z;
+          const nx = cx + (fmx / len) * spd;
+          const nz = cz + (fmz / len) * spd;
+          if (friendHome.isFriendWalkable(nx, nz)) {
+            friendAdithya.guy.position.x = nx;
+            friendAdithya.guy.position.z = nz;
+          } else if (friendHome.isFriendWalkable(nx, cz)) {
+            friendAdithya.guy.position.x = nx;
+          } else if (friendHome.isFriendWalkable(cx, nz)) {
+            friendAdithya.guy.position.z = nz;
+          }
+          const tAng = Math.atan2(fmx, fmz);
+          let diff = tAng - friendHeading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          friendHeading += diff * 0.18;
+          friendAdithya.guy.rotation.y = friendHeading;
+          friendWalkPhase += dt * 10;
+          friendAdithya.legPivots[0].rotation.x = Math.sin(friendWalkPhase) * 0.5;
+          friendAdithya.legPivots[1].rotation.x = -Math.sin(friendWalkPhase) * 0.5;
+          friendAdithya.guy.position.y = 0.06 + Math.abs(Math.sin(friendWalkPhase)) * 0.07;
+        } else {
+          friendAdithya.legPivots[0].rotation.x *= 0.8;
+          friendAdithya.legPivots[1].rotation.x *= 0.8;
+          friendAdithya.guy.position.y = 0.06;
+        }
+
+        if (!prefersReduced) {
+          friendHome.foodSteam.forEach((sp) => {
+            const p = (t * 0.55 + sp.offset) % 1;
+            sp.mesh.position.set(1.85 + Math.sin(t * 2.2 + sp.offset * 4) * 0.06, 1.15 + p * 0.65, -0.85);
+            sp.mesh.scale.setScalar(0.45 + p * 0.72);
+            sp.mesh.material.opacity = (1 - p) * 0.42;
+          });
+          if (friendHost.hopY > 0 || friendHost.hopVel !== 0) {
+            friendHost.hopY += friendHost.hopVel;
+            friendHost.hopVel -= 0.012;
+            if (friendHost.hopY <= 0) {
+              friendHost.hopY = 0;
+              friendHost.hopVel = 0;
+            }
+          }
+          friendHost.group.position.y = 0.06 + friendHost.hopY;
+          if (friendHost.bubbleTimer > 0) {
+            friendHost.bubbleTimer -= dt;
+            if (friendHost.bubbleTimer <= 0) friendHost.bubble.visible = false;
+          }
+        }
+
+        if (interactRef.current > 0) {
+          interactRef.current = 0;
+          triggerInteract();
+        }
+
+        let near = null;
+        let best = Infinity;
+        for (const p of friendProps) {
+          const d = Math.hypot(
+            friendAdithya.guy.position.x - p.px,
+            friendAdithya.guy.position.z - p.pz
+          );
+          if (d < p.radius && d < best) {
+            best = d;
+            near = { target: p.target, prompt: p.prompt };
+          }
+        }
+        activeNearTarget = near ? near.target : null;
+        const keyStr = near ? `f:${near.target}` : '';
+        if (keyStr !== lastNearSent) {
+          lastNearSent = keyStr;
+          stateRef.current.onNearChange?.(near);
+        }
+        friendProps.forEach((p, i) => {
+          const active = activeNearTarget === p.target;
+          p.ring.material.opacity = active ? 0.95 : 0.45;
+          if (!prefersReduced) {
+            const s = (active ? 1.1 : 1.0) + Math.sin(t * 3 + i) * 0.05;
+            p.ring.scale.set(s, s, 1);
+          }
+        });
+
+        dragAngle += (targetDragAngle - dragAngle) * 0.08;
+        zoomFactor += (targetZoom - zoomFactor) * 0.08;
+        lookGoal.set(0.0, 1.05, -96.2);
+        offset.set(0, 6.2, 10.6).multiplyScalar(zoomFactor);
+        offset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, dragAngle * 0.55);
+        posGoal.copy(lookGoal).add(offset);
+        camera.position.lerp(posGoal, prefersReduced ? 1 : 0.085);
+        currentLook.lerp(lookGoal, prefersReduced ? 1 : 0.085);
+        camera.lookAt(currentLook);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (roomNow === 'myhome') {
         rain.visible = false;
         const inBg = sleepingNow ? 0x070b18 : curTheme === 'day' ? 0x334155 : 0x13182a;
         scene.background.lerp(new THREE.Color(inBg), 0.08);
