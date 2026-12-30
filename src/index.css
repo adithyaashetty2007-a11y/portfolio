@@ -1186,7 +1186,7 @@ a {
 
 .interact-prompt {
   position: fixed;
-  bottom: 4.55rem;
+  bottom: 5.65rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 38;
