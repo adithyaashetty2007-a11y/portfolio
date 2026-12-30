@@ -810,12 +810,23 @@ export default function IslandScene({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     const scene = new THREE.Scene();
-    const skyDay = new THREE.Color(0x7dd3fc);
+    const skyMorning = new THREE.Color(0x9fd3f5);
+    const skyDay = new THREE.Color(0x4dc3f7);
     const skyNight = new THREE.Color(0x11172b);
-    const skyDusk = new THREE.Color(0x4b2f52);
-    const initSky = stateRef.current.theme === 'day' ? skyDay : stateRef.current.theme === 'dusk' ? skyDusk : skyNight;
+    const skyDusk = new THREE.Color(0x5c5066);
+    const initSky =
+      stateRef.current.theme === 'morning'
+        ? skyMorning
+        : stateRef.current.theme === 'day'
+        ? skyDay
+        : stateRef.current.theme === 'dusk'
+        ? skyDusk
+        : skyNight;
     scene.background = initSky.clone();
-    scene.fog = new THREE.FogExp2(initSky.getHex(), stateRef.current.theme === 'day' ? 0.011 : 0.017);
+    scene.fog = new THREE.FogExp2(
+      initSky.getHex(),
+      stateRef.current.theme === 'day' ? 0.008 : stateRef.current.theme === 'morning' ? 0.011 : 0.017
+    );
 
     const camera = new THREE.PerspectiveCamera(
       43,
@@ -2041,10 +2052,11 @@ export default function IslandScene({
       rooftop.visible = !isInside;
       neighborHouses.forEach((h) => { h.visible = !isInside; });
       skyline.visible = !isInside;
-      winLights.visible = !isInside && curTheme !== 'day';
-      moon.visible = !isInside && curTheme !== 'day';
-      sunGroup.visible = !isInside && curTheme === 'day';
-      clouds.forEach((cl) => { cl.group.visible = !isInside && (curTheme === 'day' || curTheme === 'dusk'); });
+      const isLightSky = curTheme === 'day' || curTheme === 'morning';
+      winLights.visible = !isInside && !isLightSky;
+      moon.visible = !isInside && !isLightSky;
+      sunGroup.visible = !isInside && isLightSky;
+      clouds.forEach((cl) => { cl.group.visible = !isInside && (isLightSky || curTheme === 'dusk'); });
       stars.visible = !isInside;
       indoor.root.visible = roomNow === 'myhome';
       friendHome.root.visible = roomNow === 'friend';
@@ -2164,7 +2176,7 @@ export default function IslandScene({
 
       if (roomNow === 'friend') {
         rain.visible = false;
-        scene.background.lerp(new THREE.Color(curTheme === 'day' ? 0x2c3b52 : 0x12182b), 0.08);
+        scene.background.lerp(new THREE.Color(curTheme === 'day' || curTheme === 'morning' ? 0x2c3b52 : 0x12182b), 0.08);
         scene.fog.density += (0.004 - scene.fog.density) * 0.08;
         hemi.intensity += (1.15 - hemi.intensity) * 0.08;
         keyLight.intensity += (0.95 - keyLight.intensity) * 0.08;
@@ -2282,13 +2294,16 @@ export default function IslandScene({
 
       if (roomNow === 'myhome') {
         rain.visible = false;
-        const inBg = sleepingNow ? 0x070b18 : curTheme === 'day' ? 0x334155 : 0x13182a;
+        const inBright = curTheme === 'day' || curTheme === 'morning';
+        const inBg = sleepingNow ? 0x070b18 : inBright ? 0x334155 : curTheme === 'dusk' ? 0x241f31 : 0x13182a;
         scene.background.lerp(new THREE.Color(inBg), 0.08);
         scene.fog.density += (0.004 - scene.fog.density) * 0.08;
-        hemi.intensity += ((sleepingNow ? 0.52 : 1.15) - hemi.intensity) * 0.08;
-        keyLight.intensity += ((sleepingNow ? 0.35 : 0.95) - keyLight.intensity) * 0.08;
-        indoor.winGlassMat.color.setHex(curTheme === 'day' && !sleepingNow ? 0x7dd3fc : 0x0f172a);
-        indoor.winOrbMat.color.setHex(curTheme === 'day' && !sleepingNow ? 0xfde047 : 0xfef3c7);
+        hemi.intensity += ((sleepingNow ? 0.52 : inBright ? 1.2 : 0.95) - hemi.intensity) * 0.08;
+        keyLight.intensity += ((sleepingNow ? 0.35 : inBright ? 1.0 : 0.8) - keyLight.intensity) * 0.08;
+        indoor.winGlassMat.color.setHex(
+          inBright && !sleepingNow ? (curTheme === 'morning' ? 0xbae6fd : 0x7dd3fc) : curTheme === 'dusk' && !sleepingNow ? 0x4b4059 : 0x0f172a
+        );
+        indoor.winOrbMat.color.setHex(inBright && !sleepingNow ? 0xfde047 : 0xfef3c7);
         indoor.setSleepingVisual(Boolean(sleepingNow));
         indoorAdithya.guy.visible = !sleepingNow;
 
@@ -2507,30 +2522,38 @@ export default function IslandScene({
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, adaptiveCap));
       }
 
-      // Sunny Day vs Dusk vs Night lighting
+      // 4-part natural lighting: Morning / Afternoon Sunshine / Dull Evening / Late Night
+      const isMorning = curTheme === 'morning';
       const isDay = curTheme === 'day';
       const isDusk = curTheme === 'dusk';
-      const targetSky = isDay ? skyDay : isDusk ? skyDusk : skyNight;
+      const targetSky = isMorning ? skyMorning : isDay ? skyDay : isDusk ? skyDusk : skyNight;
       scene.background.lerp(targetSky, 0.06);
       scene.fog.color.lerp(targetSky, 0.06);
-      scene.fog.density += ((isDay ? 0.01 : 0.017) - scene.fog.density) * 0.06;
+      scene.fog.density += ((isDay ? 0.008 : isMorning ? 0.011 : isDusk ? 0.019 : 0.016) - scene.fog.density) * 0.06;
 
-      hemi.color.lerp(new THREE.Color(isDay ? 0xffffff : isDusk ? 0xfde2e4 : 0xc7d2fe), 0.06);
-      hemi.groundColor.lerp(new THREE.Color(isDay ? 0xcbd5e1 : 0x303652), 0.06);
-      hemi.intensity += ((isDay ? 1.55 : isDusk ? 1.25 : 1.15) - hemi.intensity) * 0.06;
-      keyLight.color.lerp(new THREE.Color(isDay ? 0xfffbeb : isDusk ? 0xfda4af : 0xfef08a), 0.06);
-      keyLight.intensity += ((isDay ? 1.45 : isDusk ? 1.15 : 1.05) - keyLight.intensity) * 0.06;
-      starMat.opacity += ((isDay ? 0.0 : isDusk ? 0.35 : 0.85) - starMat.opacity) * 0.06;
+      hemi.color.lerp(new THREE.Color(isDay ? 0xffffff : isMorning ? 0xfff3d6 : isDusk ? 0xd8ccd6 : 0xc7d2fe), 0.06);
+      hemi.groundColor.lerp(new THREE.Color(isDay ? 0xdbeafe : isMorning ? 0xcbd5e1 : 0x303652), 0.06);
+      hemi.intensity += ((isDay ? 1.68 : isMorning ? 1.38 : isDusk ? 0.92 : 1.15) - hemi.intensity) * 0.06;
+      keyLight.color.lerp(new THREE.Color(isDay ? 0xfffdf2 : isMorning ? 0xffe4b5 : isDusk ? 0xd9b5a3 : 0xfef08a), 0.06);
+      keyLight.intensity += ((isDay ? 1.65 : isMorning ? 1.28 : isDusk ? 0.82 : 1.05) - keyLight.intensity) * 0.06;
+      starMat.opacity += ((isDay || isMorning ? 0.0 : isDusk ? 0.2 : 0.88) - starMat.opacity) * 0.06;
 
-      skylineMat.color.lerp(new THREE.Color(isDay ? 0x64748b : isDusk ? 0x3b2d4a : 0x182036), 0.06);
-      winLights.visible = !isDay;
-      moon.visible = !isDay;
-      sunGroup.visible = isDay;
-      if (isDay) {
+      skylineMat.color.lerp(new THREE.Color(isDay ? 0x73859d : isMorning ? 0x6b7c93 : isDusk ? 0x453d4f : 0x182036), 0.06);
+      const showSun = isMorning || isDay;
+      winLights.visible = !showSun;
+      moon.visible = !showSun;
+      sunGroup.visible = showSun;
+      if (showSun) {
+        const sunTargetY = isDay ? 18.5 : 10.2;
+        const sunTargetX = isDay ? 11.5 : 18.0;
+        sunGroup.position.y += (sunTargetY - sunGroup.position.y) * 0.05;
+        sunGroup.position.x += (sunTargetX - sunGroup.position.x) * 0.05;
+        sunCore.material.color.setHex(isDay ? 0xfef08a : 0xfdba74);
+        sunHalo.material.opacity = isDay ? 0.44 : 0.26;
         sunHalo.lookAt(camera.position);
       }
       clouds.forEach((cl) => {
-        cl.group.visible = isDay || isDusk;
+        cl.group.visible = showSun || isDusk;
         if (!prefersReduced && cl.group.visible) {
           cl.group.position.x = cl.baseX + Math.sin(t * cl.speed + cl.phase) * 2.4;
           cl.group.position.y = cl.baseY + Math.cos(t * 0.35 + cl.phase) * 0.25;

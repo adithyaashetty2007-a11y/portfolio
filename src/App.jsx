@@ -30,6 +30,7 @@ import {
   Sparkles,
   Sun,
   Sunrise,
+  Sunset,
   Volume2,
   VolumeX,
   X,
@@ -82,9 +83,10 @@ Check it out: https://adithyaashetty2007-a11y.github.io/portfolio/`;
 
 function getAutoThemeByClock() {
   const h = new Date().getHours();
-  if (h >= 7 && h < 15) return 'day';   // 1st shift: 7:00 AM – 3:00 PM
-  if (h >= 15 && h < 23) return 'dusk'; // 2nd shift: 3:00 PM – 11:00 PM
-  return 'night';                       // 3rd shift: 11:00 PM – 7:00 AM
+  if (h >= 5 && h < 12) return 'morning'; // 5:00 AM – 11:59 AM: Fresh morning
+  if (h >= 12 && h < 17) return 'day';    // 12:00 PM – 4:59 PM: Full bright sunshine
+  if (h >= 17 && h < 20) return 'dusk';   // 5:00 PM – 7:59 PM: Slightly dull evening
+  return 'night';                         // 8:00 PM – 4:59 AM: Late night
 }
 
 function loadSave() {
@@ -191,7 +193,7 @@ export default function App() {
   const pendingEndingRef = useRef(false);
   const manualThemeRef = useRef(false);
 
-  // Automatically follow 8-hr shifts: 1st Day (7am–3pm) / 2nd Dusk (3pm–11pm) / 3rd Night (11pm–7am)
+  // Automatically sync Morning (5am–12pm) / Sunshine Afternoon (12–5pm) / Evening (5–8pm) / Night (8pm–5am)
   useEffect(() => {
     const syncClock = () => {
       if (manualThemeRef.current || isSleeping) return;
@@ -706,7 +708,7 @@ export default function App() {
   const showIntroHero = section === 'home' && !playMode;
 
   return (
-    <div className={`app-shell theme-${theme} ${theme === 'dusk' ? 'dusk' : ''} ${theme === 'day' ? 'day' : ''} ${playMode ? 'play-mode' : ''}`}>
+    <div className={`app-shell theme-${theme} ${theme === 'morning' ? 'morning' : ''} ${theme === 'dusk' ? 'dusk' : ''} ${theme === 'day' ? 'day' : ''} ${playMode ? 'play-mode' : ''}`}>
       {!webglFallback && (
         <IslandScene
           section={section}
@@ -898,30 +900,43 @@ export default function App() {
           aria-label={`Switch sky theme (current: ${theme})`}
           onClick={() => {
             manualThemeRef.current = true;
-            const next = theme === 'day' ? 'dusk' : theme === 'dusk' ? 'night' : 'day';
+            const order = ['morning', 'day', 'dusk', 'night'];
+            const next = order[(order.indexOf(theme) + 1) % order.length];
             setTheme(next);
-            if (next === 'day') {
+            if (next === 'day' || next === 'morning') {
               setRainOn(false);
               sound.setRain(false);
             }
             showToast(
-              next === 'day'
-                ? 'SUNNY DAY MODE ☀️'
+              next === 'morning'
+                ? 'MORNING THEME 🌅'
+                : next === 'day'
+                ? 'BRIGHT AFTERNOON SUNSHINE ☀️'
                 : next === 'dusk'
-                ? 'GOLDEN DUSK MODE 🌅'
-                : 'LATE NIGHT MODE 🌙'
+                ? 'EVENING THEME (SOFT & DULL) 🌇'
+                : 'NIGHT THEME 🌙'
             );
           }}
           title={
-            `${manualThemeRef.current ? 'Manual' : 'Auto shift'}: ` +
-            (theme === 'day'
-              ? '1st Shift · Day (7 AM–3 PM) — click for Dusk'
+            `${manualThemeRef.current ? 'Manual' : 'Auto laptop time'}: ` +
+            (theme === 'morning'
+              ? 'Morning (5 AM–12 PM)'
+              : theme === 'day'
+              ? 'Bright Afternoon (12 PM–5 PM)'
               : theme === 'dusk'
-              ? '2nd Shift · Evening (3 PM–11 PM) — click for Night'
-              : '3rd Shift · Night (11 PM–7 AM) — click for Day')
+              ? 'Evening (5 PM–8 PM)'
+              : 'Night (8 PM–5 AM)')
           }
         >
-          {theme === 'day' ? <Sun size={15} /> : theme === 'dusk' ? <Sunrise size={15} /> : <Moon size={15} />}
+          {theme === 'morning' ? (
+            <Sunrise size={15} />
+          ) : theme === 'day' ? (
+            <Sun size={15} />
+          ) : theme === 'dusk' ? (
+            <Sunset size={15} />
+          ) : (
+            <Moon size={15} />
+          )}
         </button>
         <button
           type="button"

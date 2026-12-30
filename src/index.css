@@ -42,22 +42,28 @@ body,
 }
 
 .app-shell.dusk {
-  background: linear-gradient(180deg, #4b2f52 0%, #834b61 56%, #d08c7a 100%);
+  background: linear-gradient(180deg, #4b4059 0%, #735a68 55%, #b0887e 100%);
+}
+
+.app-shell.morning {
+  background: linear-gradient(180deg, #60a5fa 0%, #bae6fd 52%, #fde68a 100%);
 }
 
 .app-shell.day {
-  background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #fef3c7 100%);
+  background: linear-gradient(180deg, #0ea5e9 0%, #38bdf8 48%, #bae6fd 100%);
 }
 
+.app-shell.morning .read-scrim,
 .app-shell.day .read-scrim {
   background: linear-gradient(
     90deg,
-    rgba(15, 23, 42, 0.5) 0%,
-    rgba(15, 23, 42, 0.22) 44%,
+    rgba(15, 23, 42, 0.48) 0%,
+    rgba(15, 23, 42, 0.2) 44%,
     transparent 74%
   );
 }
 
+.app-shell.morning .drag-hint,
 .app-shell.day .drag-hint {
   color: rgba(15, 23, 42, 0.78);
   text-shadow: 0 1px 4px rgba(255, 255, 255, 0.65);
