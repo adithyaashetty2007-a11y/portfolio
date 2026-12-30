@@ -82,9 +82,9 @@ Check it out: https://adithyaashetty2007-a11y.github.io/portfolio/`;
 
 function getAutoThemeByClock() {
   const h = new Date().getHours();
-  if (h >= 6 && h < 17) return 'day';
-  if (h >= 17 && h < 19) return 'dusk';
-  return 'night';
+  if (h >= 7 && h < 15) return 'day';   // 1st shift: 7:00 AM – 3:00 PM
+  if (h >= 15 && h < 23) return 'dusk'; // 2nd shift: 3:00 PM – 11:00 PM
+  return 'night';                       // 3rd shift: 11:00 PM – 7:00 AM
 }
 
 function loadSave() {
@@ -191,7 +191,7 @@ export default function App() {
   const pendingEndingRef = useRef(false);
   const manualThemeRef = useRef(false);
 
-  // Automatically shift Day (6am–5pm) / Dusk (5–7pm) / Night (7pm–6am) with the visitor's real clock
+  // Automatically follow 8-hr shifts: 1st Day (7am–3pm) / 2nd Dusk (3pm–11pm) / 3rd Night (11pm–7am)
   useEffect(() => {
     const syncClock = () => {
       if (manualThemeRef.current || isSleeping) return;
@@ -913,12 +913,12 @@ export default function App() {
             );
           }}
           title={
-            `${manualThemeRef.current ? 'Manual' : 'Auto clock'}: ` +
+            `${manualThemeRef.current ? 'Manual' : 'Auto shift'}: ` +
             (theme === 'day'
-              ? 'Sunny Day (click for Dusk)'
+              ? '1st Shift · Day (7 AM–3 PM) — click for Dusk'
               : theme === 'dusk'
-              ? 'Golden Dusk (click for Night)'
-              : 'Late Night (click for Sunny Day)')
+              ? '2nd Shift · Evening (3 PM–11 PM) — click for Night'
+              : '3rd Shift · Night (11 PM–7 AM) — click for Day')
           }
         >
           {theme === 'day' ? <Sun size={15} /> : theme === 'dusk' ? <Sunrise size={15} /> : <Moon size={15} />}
