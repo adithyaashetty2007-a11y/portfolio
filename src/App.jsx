@@ -80,6 +80,13 @@ const DEFAULT_SHARE_CAPTION = `I just explored Adithya A Shetty's interactive 3D
 
 Check it out: https://adithyaashetty2007-a11y.github.io/portfolio/`;
 
+function getAutoThemeByClock() {
+  const h = new Date().getHours();
+  if (h >= 6 && h < 17) return 'day';
+  if (h >= 17 && h < 19) return 'dusk';
+  return 'night';
+}
+
 function loadSave() {
   const defaults = {
     completedModules: [],
@@ -135,7 +142,7 @@ export default function App() {
 
   const [section, setSection] = useState('home');
   const [playMode, setPlayMode] = useState(false);
-  const [theme, setTheme] = useState('day');
+  const [theme, setTheme] = useState(() => getAutoThemeByClock());
   const [rainOn, setRainOn] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
   const [lowPower, setLowPower] = useState(false);
@@ -182,6 +189,18 @@ export default function App() {
   const touchMoveRef = useRef({ x: 0, z: 0 });
   const toastTimerRef = useRef(null);
   const pendingEndingRef = useRef(false);
+  const manualThemeRef = useRef(false);
+
+  // Automatically shift Day (6am–5pm) / Dusk (5–7pm) / Night (7pm–6am) with the visitor's real clock
+  useEffect(() => {
+    const syncClock = () => {
+      if (manualThemeRef.current || isSleeping) return;
+      const next = getAutoThemeByClock();
+      setTheme((cur) => (cur === next ? cur : next));
+    };
+    const timer = setInterval(syncClock, 60000);
+    return () => clearInterval(timer);
+  }, [isSleeping]);
 
   const buildPct = Math.min(100, completedModules.length * 20);
   const allModulesDone = completedModules.length >= QUEST_MODULES.length;
@@ -377,12 +396,14 @@ export default function App() {
           setIsSleeping(true);
           setSleptInBed(true);
           setEnergy(100);
+          manualThemeRef.current = true;
           setTheme('night');
           sound.lullaby();
           showToast('GOODNIGHT! Sleeping in the big bed · Cat on mat 🌙', 3800);
         } else {
           setIsSleeping(false);
           setIndoorRoom(null);
+          manualThemeRef.current = true;
           setTheme('day');
           setRainOn(false);
           sound.setRain(false);
@@ -459,6 +480,7 @@ export default function App() {
       !anyModalOpen
     ) {
       setNightShiftDone(true);
+      manualThemeRef.current = true;
       setTheme('night');
       setEnergy((e) => Math.min(e, 28));
       setSleepyTrigger((k) => k + 1);
@@ -587,7 +609,8 @@ export default function App() {
     setSleptInBed(false);
     setIndoorRoom(null);
     setIsSleeping(false);
-    setTheme('day');
+    manualThemeRef.current = false;
+    setTheme(getAutoThemeByClock());
     setRainOn(false);
     sound.setRain(false);
     setActivePlace(null);
@@ -874,28 +897,28 @@ export default function App() {
           className="top-icon-btn"
           aria-label={`Switch sky theme (current: ${theme})`}
           onClick={() => {
-            setTheme((t) => {
-              const next = t === 'day' ? 'dusk' : t === 'dusk' ? 'night' : 'day';
-              if (next === 'day') {
-                setRainOn(false);
-                sound.setRain(false);
-              }
-              showToast(
-                next === 'day'
-                  ? 'SUNNY DAY MODE ☀️'
-                  : next === 'dusk'
-                  ? 'GOLDEN DUSK MODE 🌅'
-                  : 'LATE NIGHT MODE 🌙'
-              );
-              return next;
-            });
+            manualThemeRef.current = true;
+            const next = theme === 'day' ? 'dusk' : theme === 'dusk' ? 'night' : 'day';
+            setTheme(next);
+            if (next === 'day') {
+              setRainOn(false);
+              sound.setRain(false);
+            }
+            showToast(
+              next === 'day'
+                ? 'SUNNY DAY MODE ☀️'
+                : next === 'dusk'
+                ? 'GOLDEN DUSK MODE 🌅'
+                : 'LATE NIGHT MODE 🌙'
+            );
           }}
           title={
-            theme === 'day'
+            `${manualThemeRef.current ? 'Manual' : 'Auto clock'}: ` +
+            (theme === 'day'
               ? 'Sunny Day (click for Dusk)'
               : theme === 'dusk'
               ? 'Golden Dusk (click for Night)'
-              : 'Late Night (click for Sunny Day)'
+              : 'Late Night (click for Sunny Day)')
           }
         >
           {theme === 'day' ? <Sun size={15} /> : theme === 'dusk' ? <Sunrise size={15} /> : <Moon size={15} />}
